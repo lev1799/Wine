@@ -1,0 +1,3569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>AI 治愈小手机</title>
+<!-- 桌面图标 / 浏览器标签图标 / 添加到手机主屏幕图标 -->
+<link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
+<link rel="apple-touch-icon" href="icon.png" />
+<link rel="manifest" href="manifest.json" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="治愈小手机" />
+<meta name="theme-color" content="#5a7a5a" />
+<style>
+  :root{
+    --page-1:#eef3ef;
+    --page-2:#f6f1ea;
+    --phone-bg:#fdfcfb;
+    --surface:#ffffff;
+    --surface-2:#f6f4f1;
+    --text:#3b3a37;
+    --muted:#9b988f;
+    --line:#e7e3dc;
+    --accent:#88a598;      /* 治愈鼠尾草绿 */
+    --accent-soft:#dce8e1;
+    --blue:#9bb3c4;
+    --sand:#e8dccb;
+    --me-bubble:#bfd9c6;    /* 微信自己气泡 */
+    --them-bubble:#ffffff;
+    --shadow:0 30px 60px -20px rgba(80,90,80,.35);
+    --radius:22px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    background:linear-gradient(155deg,var(--page-1),var(--page-2));
+    color:var(--text);
+    display:flex;align-items:center;justify-content:center;
+    min-height:100vh;padding:24px;
+  }
+
+  /* ---------- 手机外壳 ---------- */
+  .phone{
+    width:392px;height:846px;
+    background:var(--phone-bg);
+    border-radius:54px;
+    box-shadow:var(--shadow);
+    position:relative;
+    display:flex;flex-direction:column;
+    overflow:hidden;
+    border:1px solid rgba(0,0,0,.04);
+  }
+  .statusbar{
+    height:46px;flex:0 0 46px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 26px;font-size:13px;font-weight:600;color:var(--text);
+    background:transparent;
+  }
+  .statusbar .sb-icons{display:flex;align-items:center;gap:7px;}
+  .statusbar svg{display:block;}
+  .screens{flex:1;position:relative;overflow:hidden;}
+  .screen{
+    position:absolute;inset:0;
+    display:none;flex-direction:column;
+    background:var(--phone-bg);
+    animation:fade .28s ease;
+  }
+  .screen.active{display:flex;}
+  @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  .homebar{
+    height:26px;flex:0 0 26px;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;background:var(--phone-bg);
+  }
+  .homebar .bar{width:128px;height:5px;border-radius:3px;background:#cfcbc3;}
+
+  /* ---------- 通用组件 ---------- */
+  .app-header{
+    flex:0 0 56px;height:56px;
+    display:flex;align-items:center;gap:10px;
+    padding:0 14px;
+    border-bottom:1px solid var(--line);
+    background:var(--phone-bg);
+  }
+  .app-header .title{font-size:18px;font-weight:700;letter-spacing:.5px;}
+  .app-header .spacer{flex:1;}
+  .icon-btn{
+    width:38px;height:38px;border:none;background:transparent;
+    border-radius:12px;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;color:var(--text);
+  }
+  .icon-btn:active{background:var(--surface-2);}
+  .header-action{
+    font-size:14px;color:var(--accent);font-weight:600;
+    background:none;border:none;cursor:pointer;padding:6px 4px;
+  }
+  .screen-body{flex:1;overflow-y:auto;padding:16px;min-height:0;}
+  /* 记忆库两级视图：作为 .screen 的 flex 子项，必须自身也是 flex 列容器，否则里面的 .screen-body 无法滚动（编辑/删除会被推出视口） */
+  .mem-view{flex:1;display:flex;flex-direction:column;min-height:0;}
+  .screen-body::-webkit-scrollbar{width:0;}
+
+  .card{
+    background:var(--surface);border:1px solid var(--line);
+    border-radius:18px;padding:14px;margin-bottom:14px;
+  }
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:600;}
+  .field input,.field select,.field textarea{
+    width:100%;border:1px solid var(--line);border-radius:12px;
+    padding:11px 12px;font-size:14px;font-family:inherit;color:var(--text);
+    background:var(--surface-2);outline:none;resize:vertical;
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);background:#fff;}
+  .row{display:flex;gap:10px;align-items:center;}
+  .row.wrap{flex-wrap:wrap;}
+  .btn{
+    border:none;border-radius:12px;padding:11px 16px;font-size:14px;font-weight:600;
+    cursor:pointer;font-family:inherit;transition:.15s;
+  }
+  .btn:active{transform:scale(.97);}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-ghost{background:var(--surface-2);color:var(--text);border:1px solid var(--line);}
+  .btn-danger{background:#e9d9d6;color:#a85b50;}
+  .btn-sm{padding:7px 12px;font-size:12.5px;}
+  .badge{
+    display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;
+    background:var(--accent-soft);color:var(--accent);
+  }
+  .badge.gray{background:var(--surface-2);color:var(--muted);}
+  .badge.blue{background:#e4edf2;color:#5d7f93;}
+  .empty{
+    text-align:center;color:var(--muted);font-size:13.5px;padding:40px 20px;line-height:1.7;
+  }
+  .hint{font-size:12px;color:var(--muted);line-height:1.6;margin-top:6px;}
+  .sec-title{font-size:13px;font-weight:700;color:var(--muted);margin:4px 2px 10px;letter-spacing:1px;}
+
+  /* ---------- 首页 ---------- */
+  #screen-home{background:
+      radial-gradient(120% 60% at 80% 0%, #f0e9df 0%, transparent 55%),
+      radial-gradient(130% 60% at 0% 100%, #e6efe9 0%, transparent 55%),
+      var(--phone-bg);}
+  .home-inner{flex:1;display:flex;flex-direction:column;padding:30px 26px;}
+  .greeting{font-size:14px;color:var(--muted);margin-bottom:4px;}
+  .greeting-big{font-size:26px;font-weight:800;letter-spacing:1px;margin-bottom:36px;}
+  .app-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 12px;}
+  .app-tile{display:flex;flex-direction:column;align-items:center;gap:11px;cursor:pointer;}
+  .app-icon{
+    width:78px;height:78px;border-radius:22px;
+    background:#fff;border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 10px 22px -14px rgba(90,100,90,.5);
+    transition:.18s;
+  }
+  .app-tile:active .app-icon{transform:scale(.94);}
+  .app-label{font-size:13.5px;font-weight:600;color:var(--text);}
+
+  /* ---------- 设置：API列表 ---------- */
+  .api-item{border:1px solid var(--line);border-radius:16px;padding:13px;margin-bottom:12px;background:var(--surface);}
+  .api-item .api-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .api-item .api-name{font-weight:700;font-size:15px;}
+  .api-item .api-meta{font-size:12px;color:var(--muted);line-height:1.7;}
+  .api-item .api-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+
+  /* ---------- 微信列表 ---------- */
+  .wx-item{
+    display:flex;align-items:center;gap:13px;padding:13px 8px;cursor:pointer;
+    border-bottom:1px solid var(--line);
+  }
+  .wx-item:active{background:var(--surface-2);}
+  .avatar{
+    width:50px;height:50px;border-radius:50%;flex:0 0 50px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:19px;font-weight:700;color:#fff;
+  }
+  .wx-main{flex:1;min-width:0;}
+  .wx-name{font-size:15.5px;font-weight:600;}
+  .wx-preview{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .wx-edit{flex:0 0 auto;font-size:12.5px;color:var(--accent);font-weight:600;padding:6px 8px;}
+
+  /* ---------- 微信聊天 ---------- */
+  #screen-wechat{flex-direction:column;}
+  .chat-scroll{flex:1;overflow-y:auto;padding:16px 14px;background:#f4f6f3;min-height:0;}
+  .chat-day{text-align:center;font-size:11px;color:var(--muted);margin:6px 0 14px;}
+  .msg{display:flex;margin-bottom:14px;align-items:flex-start;gap:9px;cursor:context-menu;}
+  .msg.me{flex-direction:row-reverse;}
+  .msg .m-avatar{width:38px;height:38px;border-radius:50%;flex:0 0 38px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;}
+  /* 角色消息气泡左侧的圆形头像：可点击查看状态卡 */
+  .msg .m-avatar.them-avatar{cursor:pointer;transition:transform .12s,box-shadow .12s;box-shadow:0 1px 3px rgba(0,0,0,.08);}
+  .msg .m-avatar.them-avatar:hover{transform:scale(1.08);box-shadow:0 2px 8px rgba(0,0,0,.16);}
+  .msg .m-avatar.them-avatar:active{transform:scale(.94);}
+  .bubble{
+    max-width:68%;padding:11px 14px;border-radius:16px;font-size:14.5px;line-height:1.55;
+    word-break:break-word;box-shadow:0 4px 12px -8px rgba(80,90,80,.4);
+  }
+  .msg.them .bubble{background:var(--them-bubble);border-bottom-left-radius:5px;}
+  .msg.me .bubble{background:var(--me-bubble);border-bottom-right-radius:5px;color:#26402f;}
+  .sticker-img{width:118px;height:118px;border-radius:14px;object-fit:cover;display:block;box-shadow:0 4px 12px -8px rgba(80,90,80,.4);}
+  /* 引用：气泡内的被引片段 */
+  .bubble-quote{background:rgba(120,140,120,.14);border-left:3px solid #9fb89f;border-radius:7px;padding:5px 9px;margin-bottom:6px;font-size:12.5px;color:#5c665c;max-width:100%;}
+  .bubble-quote .bq-name{font-weight:700;margin-right:4px;color:#476147;}
+  .m-quote-btn{display:inline-block;margin-left:6px;font-size:11px;color:#7a8a7a;cursor:pointer;user-select:none;opacity:.85;}
+  .m-quote-btn:hover{color:#3f5a3f;text-decoration:underline;}
+  /* 长按/右击气泡弹出的菜单：引用对话 + 删除消息 */
+  .bubble-mask{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:300;}
+  .bubble-menu{position:fixed;z-index:301;background:#fff;border-radius:12px;box-shadow:0 12px 30px -10px rgba(0,0,0,.35);padding:6px;min-width:160px;display:flex;flex-direction:column;gap:4px;}
+  .bubble-menu .bm-btn{appearance:none;border:none;background:transparent;text-align:left;padding:11px 14px;border-radius:8px;font-size:14px;color:#26402f;cursor:pointer;display:flex;align-items:center;gap:8px;}
+  .bubble-menu .bm-btn:hover{background:#eef3ec;}
+  .bubble-menu .bm-btn.danger{color:#b04a3a;}
+  .bubble-menu .bm-btn.danger:hover{background:#fbe9e4;}
+  .bubble-menu .bm-btn .bm-icon{font-size:16px;}
+
+  /* 编辑消息弹窗 */
+  .edit-mask{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:320;display:flex;align-items:center;justify-content:center;}
+  .edit-pop{width:300px;max-width:86vw;background:#fff;border-radius:14px;padding:16px;box-shadow:0 18px 40px -12px rgba(0,0,0,.4);}
+  .edit-pop-title{font-size:15px;font-weight:700;color:#26402f;margin-bottom:10px;}
+  .edit-input{width:100%;min-height:92px;max-height:42vh;resize:vertical;border:1px solid #d8e0d4;border-radius:10px;padding:10px;font-size:14px;color:#26402f;box-sizing:border-box;font-family:inherit;line-height:1.5;outline:none;}
+  .edit-input:focus{border-color:#9bbf8f;}
+  .edit-pop-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;}
+  .edit-pop-actions .e-btn{appearance:none;border:none;border-radius:8px;padding:9px 18px;font-size:14px;font-weight:600;cursor:pointer;}
+  .edit-pop-actions .e-btn.save{background:#3c6e4f;color:#fff;}
+  .edit-pop-actions .e-btn.cancel{background:#eef3ec;color:#26402f;}
+  /* 输入栏上方的引用预览条 */
+  .quote-bar{background:#eef3ec;border-top:1px solid var(--line);padding:8px 12px;font-size:12.5px;color:#46524a;}
+  .quote-bar .qb-inner{display:flex;align-items:center;gap:8px;}
+  .quote-bar .qb-text{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .quote-bar .qb-name{font-weight:700;margin-right:4px;color:#3f5a3f;}
+  .quote-bar .qb-close{background:none;border:none;font-size:18px;line-height:1;color:#8a958a;cursor:pointer;padding:0 4px;}
+  /* 转账卡片（仿微信） */
+  .transfer-card{width:160px;border-radius:10px;padding:9px 11px;color:#fff;background:linear-gradient(135deg,#fa9d3b,#f0782f);box-shadow:0 6px 16px -8px rgba(180,90,30,.6);cursor:default;}
+  .transfer-card .tc-row{display:flex;align-items:center;gap:5px;font-size:11px;opacity:.95;}
+  .transfer-card .tc-amount{font-size:18px;font-weight:700;margin:4px 0 2px;letter-spacing:.3px;}
+  .transfer-card .tc-note{font-size:11px;opacity:.92;margin-bottom:5px;word-break:break-word;}
+  .transfer-card .tc-status{font-size:10.5px;opacity:.92;border-top:1px solid rgba(255,255,255,.35);padding-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .transfer-card .tc-collect{background:rgba(255,255,255,.92);color:#c0531a;border:none;border-radius:6px;font-size:10.5px;padding:3px 8px;cursor:pointer;font-weight:700;}
+  .transfer-card .tc-btn{background:rgba(255,255,255,.92);color:#c0531a;border:none;border-radius:6px;font-size:10.5px;padding:3px 8px;cursor:pointer;font-weight:700;}
+  .transfer-card .tc-btn.ghost{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.5);}
+  .transfer-card .tc-status{gap:6px;}
+  .transfer-card .tc-tap{font-size:10px;opacity:.75;margin-left:auto;white-space:nowrap;}
+  .transfer-card.collected{background:linear-gradient(135deg,#c9a06a,#b38850);}
+  /* 转账详情弹窗（点开转账卡片后弹出） */
+  .tx-mask{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:400;animation:fadeIn .18s ease-out;}
+  .tx-detail{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:280px;max-width:88vw;max-height:80vh;background:#fff;border-radius:14px;box-shadow:0 20px 60px -10px rgba(0,0,0,.4);z-index:401;display:flex;flex-direction:column;overflow:hidden;animation:popIn .22s ease-out;}
+  .tx-detail .txd-head{background:linear-gradient(135deg,#fa9d3b,#f0782f);color:#fff;padding:18px 16px 14px;display:flex;align-items:center;gap:10px;}
+  .tx-detail .txd-icon{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .tx-detail .txd-title{font-size:13px;opacity:.92;line-height:1.2;}
+  .tx-detail .txd-dir{font-size:11px;opacity:.85;margin-top:2px;}
+  .tx-detail .txd-close{margin-left:auto;background:transparent;color:#fff;border:none;font-size:22px;width:28px;height:28px;line-height:1;cursor:pointer;opacity:.85;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+  .tx-detail .txd-close:hover{background:rgba(255,255,255,.18);opacity:1;}
+  .tx-detail .txd-amount{padding:28px 16px 12px;text-align:center;}
+  .tx-detail .txd-amt-y{font-size:13px;color:#888;margin-bottom:4px;}
+  .tx-detail .txd-amt{font-size:32px;font-weight:700;color:#c0531a;letter-spacing:.5px;}
+  .tx-detail .txd-note{padding:0 20px 18px;text-align:center;color:#555;font-size:13px;line-height:1.5;word-break:break-word;}
+  .tx-detail .txd-meta{padding:14px 18px;border-top:1px solid #f0eee9;background:#fafaf7;font-size:12.5px;color:#666;}
+  .tx-detail .txd-meta-row{display:flex;justify-content:space-between;padding:4px 0;}
+  .tx-detail .txd-meta-row .k{color:#999;}
+  .tx-detail .txd-actions{padding:14px 16px 18px;display:flex;gap:10px;border-top:1px solid #f0eee9;}
+  .tx-detail .txd-btn{flex:1;padding:11px 0;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;border:none;}
+  .tx-detail .txd-btn.primary{background:#fa9d3b;color:#fff;}
+  .tx-detail .txd-btn.primary:hover{background:#f0782f;}
+  .tx-detail .txd-btn.ghost{background:#fff;color:#888;border:1px solid #ddd;}
+  .tx-detail .txd-btn.ghost:hover{background:#f5f5f3;}
+  .tx-detail .txd-status{padding:18px 16px;text-align:center;color:#888;font-size:12.5px;border-top:1px solid #f0eee9;}
+  .tx-detail .txd-status.ok{color:#5b9e4d;}
+  .tx-detail .txd-status.warn{color:#c0531a;}
+  @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+  @keyframes popIn{from{opacity:0;transform:translate(-50%,-50%) scale(.92);}to{opacity:1;transform:translate(-50%,-50%) scale(1);}}
+  /* 表情包删除按钮 */
+  .sticker-cell .st-del{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;border:none;font-size:12px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  /* 表情包管理面板 */
+  .sticker-import-big{padding:10px 4px 6px;border-bottom:1px dashed var(--line);margin-bottom:10px;}
+  .sticker-import-title{font-size:14px;font-weight:700;color:#26402f;margin-bottom:4px;}
+  .sticker-import-hint{font-size:12px;color:#7a8a7a;line-height:1.55;margin-bottom:4px;}
+  .sticker-drop{display:block;text-align:center;border:2px dashed #c5d3c5;border-radius:12px;padding:18px 10px;margin-top:8px;color:#7a8a7a;font-size:12.5px;cursor:pointer;background:#fafdfa;transition:all .15s;}
+  .sticker-drop.hot{border-color:#5a8a5a;background:#e9f4e9;color:#26402f;}
+  .sticker-list-title{font-size:12px;font-weight:600;color:#5a6a5a;padding:6px 2px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);margin-top:6px;}
+  .sticker-list-title .hint{font-weight:400;color:#9aa59a;}
+  .voice-bubble{
+    display:flex;align-items:center;gap:10px;min-width:120px;cursor:pointer;
+    background:var(--them-bubble);border-radius:16px;border-bottom-left-radius:5px;padding:11px 14px;
+    box-shadow:0 4px 12px -8px rgba(80,90,80,.4);
+  }
+  .msg.me .voice-bubble{background:var(--me-bubble);border-bottom-right-radius:5px;flex-direction:row-reverse;}
+  .voice-bubble .dur{font-size:13px;color:var(--muted);}
+  .voice-content{margin-top:7px;font-size:13px;color:#4a4a45;background:rgba(255,255,255,.7);padding:8px 11px;border-radius:10px;}
+
+  .typing{display:flex;gap:4px;padding:13px 16px;background:#fff;border-radius:16px;border-bottom-left-radius:5px;width:fit-content;box-shadow:0 4px 12px -8px rgba(80,90,80,.4);}
+  .typing span{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite both;}
+  .typing span:nth-child(2){animation-delay:.2s;}
+  .typing span:nth-child(3){animation-delay:.4s;}
+  @keyframes blink{0%,80%,100%{opacity:.25;}40%{opacity:1;}}
+
+  .chat-inputbar{
+    flex:0 0 auto;display:flex;align-items:center;gap:9px;
+    padding:9px 11px;background:var(--phone-bg);border-top:1px solid var(--line);
+  }
+  .ib-btn{
+    flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);
+    background:var(--surface-2);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text);
+  }
+  .ib-btn.respond{width:auto;border-radius:20px;padding:0 14px;font-size:13px;font-weight:700;color:#fff;background:var(--accent);border:none;}
+  .ib-btn:active{transform:scale(.95);}
+  .ib-input{
+    flex:1;border:1px solid var(--line);border-radius:20px;padding:9px 14px;font-size:14.5px;
+    background:var(--surface-2);outline:none;font-family:inherit;color:var(--text);
+  }
+  .ib-input:focus{border-color:var(--accent);background:#fff;}
+  .ib-send{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:none;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .ib-send:active{transform:scale(.92);}
+
+  .plus-panel{
+    position:absolute;left:0;right:0;bottom:58px;background:var(--surface-2);
+    border-top:1px solid var(--line);padding:14px;display:none;z-index:5;
+  }
+  .plus-panel.open{display:block;animation:slideUp .2s ease;}
+  @keyframes slideUp{from{transform:translateY(20px);opacity:0;}to{transform:none;opacity:1;}}
+  .plus-row{display:flex;flex-wrap:wrap;row-gap:12px;column-gap:14px;margin-bottom:12px;justify-content:flex-start;}
+  .plus-func{display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;}
+  .plus-func .pf-icon{width:54px;height:54px;border-radius:16px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--text);}
+  .plus-func .pf-label{font-size:12px;color:var(--muted);}
+  .sticker-tray{max-height:160px;overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:4px;}
+  .sticker-cell{aspect-ratio:1;border-radius:12px;overflow:hidden;background:#fff;border:1px solid var(--line);cursor:pointer;position:relative;}
+  .sticker-cell img{width:100%;height:100%;object-fit:cover;display:block;}
+  .sticker-cell .st-name{position:absolute;bottom:0;left:0;right:0;font-size:9px;background:rgba(255,255,255,.82);color:#555;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .voice-compose{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:6px;}
+  .voice-compose textarea{width:100%;border:none;outline:none;font-family:inherit;font-size:14px;resize:none;background:transparent;color:var(--text);}
+  .voice-compose .vc-row{display:flex;justify-content:space-between;align-items:center;margin-top:8px;}
+  /* 发照片：输入框复用 cmd-box 样式 */
+  .photo-compose{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:6px;}
+  /* 聊天里的照片卡片（玩家发的文字照片） */
+  .photo-card{background:#f3f5f1;border:1px dashed #c4cdb8;border-radius:12px;overflow:hidden;max-width:200px;}
+  .photo-card-top{display:flex;align-items:center;gap:6px;font-size:12px;color:#6b736b;padding:7px 10px;border-bottom:1px dashed #c4cdb8;background:#eef1ea;}
+  .photo-card-scene{font-size:12px;line-height:1.7;color:#5a6358;padding:9px 11px;white-space:pre-wrap;}
+  /* 输入命令（导演指令） */
+  .cmd-box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:6px;}
+  .cmd-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px;}
+  .cmd-hint{font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:8px;}
+  .cmd-input{width:100%;border:1px solid var(--line);border-radius:10px;outline:none;font-family:inherit;font-size:13px;resize:none;background:#f8f9f5;color:var(--text);padding:8px 10px;box-sizing:border-box;}
+  .cmd-input:focus{border-color:var(--accent);background:#fff;}
+  .cmd-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;}
+  /* 聊天里的指令气泡（灰色居中，区别于对话） */
+  .cmd-msg{display:flex;align-items:center;gap:7px;justify-content:center;margin:10px 0;padding:6px 12px;background:#eceae4;border-radius:8px;font-size:11.5px;color:#8a8780;max-width:92%;}
+  .cmd-msg-tag{background:#b8b4a8;color:#fff;font-size:9px;padding:1px 5px;border-radius:4px;letter-spacing:.5px;flex:0 0 auto;}
+  .cmd-msg-text{line-height:1.5;word-break:break-word;}
+
+  /* ---------- 世界书 ---------- */
+  .wb-group-title{font-size:13px;font-weight:700;color:var(--accent);margin:14px 2px 8px;letter-spacing:.5px;}
+  .wb-item{border:1px solid var(--line);border-radius:16px;padding:13px;margin-bottom:11px;background:var(--surface);}
+  .wb-item .wb-top{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+  .wb-item .wb-name{font-weight:700;font-size:15px;}
+  .wb-content{font-size:13px;color:#5b5a54;line-height:1.6;white-space:pre-wrap;max-height:84px;overflow:hidden;}
+  .wb-item .wb-actions{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;align-items:center;}
+
+  /* 人设编辑：世界书绑定 */
+  .bind-list{margin-top:6px;}
+  .bind-item{display:flex;align-items:flex-start;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);}
+  .bind-item input[type=checkbox]{width:18px;height:18px;margin-top:2px;accent-color:var(--accent);flex:0 0 18px;}
+  .bind-item .bi-info{flex:1;}
+  .bind-item .bi-name{font-size:14px;font-weight:600;}
+  .bind-item .bi-desc{font-size:11.5px;color:var(--muted);}
+  .bind-item.global{opacity:.85;}
+
+  /* toast */
+  .toast{
+    position:absolute;top:60px;left:50%;transform:translateX(-50%);
+    background:rgba(59,58,55,.92);color:#fff;font-size:13px;padding:9px 16px;border-radius:20px;
+    z-index:50;opacity:0;transition:.25s;pointer-events:none;max-width:84%;text-align:center;
+  }
+  .toast.show{opacity:1;}
+
+  .persona-edit-empty{color:var(--muted);font-size:13px;padding:8px 2px;}
+    /* 线下剧情 */
+    .offline-badge{margin-left:auto;font-size:12px;color:#4d6950;background:rgba(124,154,130,.16);padding:3px 10px;border-radius:999px;}
+    .offline-scroll{background:#f3efe7;}
+    .offline-empty{white-space:pre-line;text-align:center;line-height:1.7;color:#8a978f;padding:40px 24px;font-size:13px;}
+    .offline-story .story-card{background:#fffdf8;border:1px solid #e7e0d2;border-radius:14px;padding:14px 16px;max-width:88%;line-height:1.9;font-size:14px;color:#3a3a36;white-space:pre-wrap;box-shadow:0 2px 8px rgba(80,70,50,.05);}
+    .offline-story .story-card .dial{font-weight:700;}
+    .offline-story .story-card .psy{color:#7a736a;font-style:italic;font-family:Georgia,"Times New Roman","Songti SC","STSong",serif;letter-spacing:.2px;}
+    /* 隐藏浏览器滚动条外观（保留滚动功能），模拟真实手机 */
+    *{scrollbar-width:none;-ms-overflow-style:none;}
+    *::-webkit-scrollbar{display:none;width:0;height:0;background:transparent;}
+    /* 离线剧情：气泡编辑 */
+    .msg{position:relative;}
+    .msg-edit{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border:none;border-radius:50%;
+      background:#fff;border:1px solid #e3ddd0;color:#8a8276;display:flex;align-items:center;justify-content:center;
+      cursor:pointer;box-shadow:0 1px 4px rgba(80,70,50,.12);opacity:0;transition:opacity .15s;z-index:2;}
+    .msg.me .msg-edit{right:auto;left:-7px;}
+    .msg:hover .msg-edit{opacity:1;}
+    .msg-text{display:block;}
+    .story-edit{display:flex;flex-direction:column;gap:8px;max-width:88%;}
+    .story-edit-area{width:100%;min-height:120px;resize:vertical;border:1px solid #d9d2c4;border-radius:12px;
+      padding:12px 14px;font-family:inherit;font-size:14px;line-height:1.8;color:#3a3a36;background:#fffdf8;outline:none;}
+    .story-edit-area:focus{border-color:#9bb39a;}
+    .story-edit-btns{display:flex;gap:8px;justify-content:flex-end;}
+    /* 玩家人设 */
+    .player-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+      background:var(--accent);color:#fff;font-size:13px;font-weight:500;border:none;cursor:pointer;margin-left:8px;
+      box-shadow:0 1px 3px rgba(60,80,60,.15);transition:transform .15s;}
+    .player-avatar:hover{transform:scale(1.06);}
+    .player-avatar::after{content:'';position:absolute;display:none;}
+    .player-sec-title{margin:18px 16px 8px;padding-top:14px;border-top:1px dashed #d6cfc0;color:#8a978f;font-size:12px;letter-spacing:.5px;}
+    .player-list{background:#fff;margin:0 0 8px;border-top:1px solid #ece8df;border-bottom:1px solid #ece8df;}
+    .player-list .player-item{background:#fbfaf6;}
+    .player-list .wx-preview{color:var(--muted);}
+    .player-empty{padding:18px 24px;color:var(--muted);font-size:13px;line-height:1.7;text-align:center;background:#fbfaf6;border-top:1px solid #ece8df;border-bottom:1px solid #ece8df;}
+    .player-select-item.active{background:#f0f5ee;}
+    .player-select-item{cursor:pointer;}
+    .def-badge{display:inline-block;font-size:11px;color:#4d6950;background:rgba(124,154,130,.18);padding:1px 7px;border-radius:999px;margin-left:4px;vertical-align:middle;font-weight:500;}
+    .default-player{background:#f3f6f1 !important;}
+    .offline-sub{font-size:12px;color:var(--muted);margin-left:8px;align-self:center;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+    /* 底部功能栏 */
+    .wx-tabbar{display:flex;border-top:1px solid #ece8df;background:#fbfaf6;flex:0 0 auto;}
+    .wx-tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 0 9px;color:#9aa39b;cursor:pointer;font-size:11px;user-select:none;}
+    .wx-tab svg{display:block;}
+    .wx-tab.active{color:#4d6950;}
+    .wx-tab.active svg{stroke:#4d6950;}
+
+    /* 会话列表中的玩家标识 */
+    .conv-player{font-size:12px;color:#4d6950;font-weight:400;}
+
+    /* 角色详情 */
+    .contact-card{display:flex;flex-direction:column;align-items:center;text-align:center;padding:22px 16px 14px;}
+    .contact-card .avatar.lg{width:64px;height:64px;font-size:26px;border-radius:18px;margin-bottom:10px;}
+    .contact-name{font-size:17px;font-weight:600;color:#2f3a33;}
+    .contact-setting{margin-top:10px;font-size:13px;line-height:1.7;color:#6b736b;background:#f6f8f4;border-radius:12px;padding:10px 14px;width:100%;text-align:left;max-height:160px;overflow:auto;}
+    .conv-start-list{padding:0 0 10px;}
+    .conv-start{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#fff;border-bottom:1px solid #f0ece2;cursor:pointer;}
+    .conv-start:active{background:#f3f6f1;}
+    .avatar.sm{width:38px;height:38px;font-size:15px;border-radius:11px;flex:0 0 auto;}
+    /* ============ 查手机 ============ */
+    #screen-phonecheck{flex-direction:column;}
+    .pc-view{flex-direction:column;min-height:0;flex:1;}
+    /* 视图1：角色列表 */
+    .pc-role-row{display:flex;align-items:center;gap:14px;padding:14px 16px;background:#fff;border-bottom:1px solid #f0ece2;cursor:pointer;}
+    .pc-role-row:active{background:#f3f6f1;}
+    .pc-role-av{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:18px;text-align:center;}
+    .pc-role-row .pc-role-av{width:46px;height:46px;border-radius:14px;flex:0 0 auto;}
+    .pc-role-info{flex:1;min-width:0;}
+    .pc-role-title{font-size:15px;font-weight:600;color:#26402f;}
+    .pc-role-remark{font-size:12px;color:var(--muted);font-weight:400;margin-left:4px;}
+    .pc-role-sub{font-size:12px;color:var(--muted);margin-top:2px;}
+    /* 视图2：板块菜单 */
+    .pc-hint{font-size:12px;color:var(--muted);line-height:1.6;padding:0 2px 14px;}
+    .pc-board-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    .pc-board{background:#fff;border:1px solid #efeae0;border-radius:14px;padding:18px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:84px;justify-content:center;}
+    .pc-board:active{background:#f3f6f1;}
+    .pc-board-label{font-size:15px;font-weight:600;color:#26402f;}
+    .pc-board-status{font-size:11px;color:var(--muted);}
+    .pc-board.generating{border-color:#88a598;background:#eef3ec;}
+    .pc-board.generating .pc-board-status{color:#5a7a5a;}
+    .header-action.btn-disabled{background:#d8d4c8;color:#9a978d;pointer-events:none;}
+    /* 视图3：详情 */
+    .pc-detail-hint{font-size:12px;color:var(--muted);line-height:1.6;background:#f6f8f4;border-radius:10px;padding:10px 12px;margin-bottom:12px;}
+    .pc-detail-time{font-size:11px;color:var(--muted);margin-bottom:10px;}
+    .pc-role-empty{font-size:13px;color:var(--muted);padding:4px 0;}
+    .pc-card{background:#fff;border:1px solid #efeae0;border-radius:14px;margin:12px 14px;padding:14px;}
+    .pc-card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+    .pc-card-title{font-weight:600;font-size:15px;color:#26402f;}
+    .pc-card-title .pc-time{font-size:11px;font-weight:400;color:var(--muted);margin-left:6px;}
+    .pc-card-hint{font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.5;}
+    .btn-sm{font-size:12px;padding:5px 12px;border-radius:8px;}
+    .btn-disabled{background:#d8d4c8;color:#9a978d;cursor:default;}
+    .pc-empty{color:var(--muted);font-size:13px;padding:8px 0;text-align:center;}
+    /* 记忆库 */
+    .mem-hint{font-size:12px;color:var(--muted);line-height:1.7;padding:0 2px 14px;background:#f6f8f4;border-radius:10px;padding:12px 14px;margin-bottom:14px;}
+    .mem-badge{display:inline-block;font-size:11px;color:#5a7a5a;background:#eef3ec;border-radius:8px;padding:1px 7px;margin-left:6px;font-weight:500;}
+    .mem-summary-meta{background:#fff;border:1px solid #efeae0;border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:12px;color:#4a5a4a;line-height:1.8;}
+    .mem-meta-row{margin-bottom:2px;}
+    .mem-meta-row:last-child{margin-bottom:0;}
+    .mem-empty{color:var(--muted);font-size:13px;padding:20px 0;text-align:center;background:#f6f8f4;border-radius:10px;}
+    .mem-cp-card{background:#fff;border:1px solid #efeae0;border-radius:14px;padding:12px 14px;margin-bottom:12px;}
+    .mem-cp-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid #f3f3ee;}
+    .mem-cp-idx{font-size:12px;font-weight:700;color:#5a7a5a;background:#eef3ec;border-radius:6px;padding:2px 8px;}
+    .mem-cp-time{font-size:12px;color:#4a5a4a;font-weight:500;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+    .mem-cp-stat{font-size:11px;color:var(--muted);margin-left:auto;}
+    .mem-cp-body{font-size:13px;line-height:1.75;color:#3a4a3a;}
+    .mem-cp-body.collapsed .mem-cp-preview{color:#6a6a6a;}
+    .mem-cp-body.expanded .mem-cp-full{white-space:normal;word-break:break-word;}
+    .mem-cp-actions{display:flex;gap:8px;margin-top:10px;justify-content:flex-end;}
+    .mem-cp-card.editing{border-color:#cfdac8;background:#fafdf8;box-shadow:0 0 0 2px rgba(140,180,120,.12) inset;}
+    .mem-cp-edit{padding:6px 4px 4px;}
+    .mem-cp-textarea{width:100%;min-height:120px;max-height:300px;padding:10px 12px;border:1px solid #d8d8d0;border-radius:10px;font-size:13px;line-height:1.75;color:#3a4a3a;background:#fff;font-family:inherit;resize:vertical;box-sizing:border-box;}
+    .mem-cp-textarea:focus{outline:none;border-color:#88a578;box-shadow:0 0 0 2px rgba(120,160,100,.18);}
+
+    /* 微信聊天顶部角色头像（可点，弹出状态卡） */
+    .chat-char-avatar{width:34px;height:34px;border-radius:50%;flex:0 0 34px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;cursor:pointer;margin:0 6px;box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform .12s;}
+    .chat-char-avatar:active{transform:scale(.92);}
+    /* 角色状态卡弹窗 */
+    .mood-mask{position:absolute;inset:0;background:rgba(40,44,40,.32);display:flex;align-items:center;justify-content:center;z-index:60;}
+    .mood-pop{width:300px;max-width:84%;background:#fff;border-radius:18px;padding:16px 18px 18px;box-shadow:0 12px 40px rgba(0,0,0,.22);animation:fade .2s ease;}
+    .mood-pop-head{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+    .mood-pop-avatar{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#fff;flex:0 0 40px;}
+    .mood-pop-name{font-size:16px;font-weight:700;color:#2f3a2f;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .mood-pop-close{width:26px;height:26px;border:none;background:#f0f0ea;border-radius:50%;font-size:18px;line-height:1;color:#888;cursor:pointer;flex:0 0 26px;}
+    .mood-pop-close:active{background:#e4e4dc;}
+    .mood-pop-time{font-size:11px;color:var(--muted);margin-bottom:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+    .mood-row{display:flex;gap:10px;padding:7px 0;border-top:1px solid #f1f1ec;font-size:13px;line-height:1.7;}
+    .mood-key{flex:0 0 36px;color:#5a7a5a;font-weight:700;font-size:12px;align-self:flex-start;padding-top:1px;}
+    .mood-val{flex:1;color:#3a4a3a;word-break:break-word;}
+    .mood-empty{font-size:12px;color:var(--muted);line-height:1.7;background:#f6f8f4;border-radius:10px;padding:10px 12px;margin-top:4px;}
+    /* NPC聊天 */
+    .pc-chat-group{background:#f6f8f4;border-radius:10px;padding:10px 12px;margin-bottom:10px;}
+    .pc-chat-head{display:flex;align-items:baseline;gap:8px;margin-bottom:8px;border-bottom:1px solid #e6e8e0;padding-bottom:6px;}
+    .pc-chat-name{font-weight:600;font-size:13px;color:#26402f;}
+    .pc-chat-rel{font-size:11px;color:var(--muted);}
+    .pc-chat-list{display:flex;flex-direction:column;gap:6px;}
+    .pc-chat-line{font-size:12.5px;line-height:1.6;padding:5px 10px;border-radius:9px;max-width:88%;white-space:pre-wrap;word-break:break-word;}
+    .pc-chat-line.them{background:#fff;align-self:flex-start;color:#3a423a;}
+    .pc-chat-line.me{background:#d4e6d4;align-self:flex-end;color:#26402f;text-align:left;}
+    /* NPC 列表 + 对话视图 */
+    .pc-npc-row{display:flex;align-items:center;gap:12px;padding:11px 6px;border-bottom:1px solid #f0ece2;cursor:pointer;}
+    .pc-npc-row:active{background:#f3f6f1;}
+    .pc-npc-av{width:42px;height:42px;border-radius:13px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px;}
+    .pc-npc-info{flex:1;min-width:0;}
+    .pc-npc-top{display:flex;align-items:baseline;gap:8px;}
+    .pc-npc-name{font-weight:600;font-size:14px;color:#26402f;}
+    .pc-npc-rel{font-size:11px;color:var(--muted);}
+    .pc-npc-last{font-size:12px;color:#6b736b;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .pc-npc-badge{font-size:10px;background:#88a59833;color:#5a7a5a;padding:2px 7px;border-radius:8px;flex:0 0 auto;}
+    .pc-chat-convo-head{display:flex;align-items:baseline;gap:8px;padding:6px 0 10px;border-bottom:1px solid #e6e8e0;margin-bottom:10px;}
+    .pc-chat-back{font-size:13px;color:#88a598;cursor:pointer;padding:6px 0;margin-bottom:6px;}
+    .pc-chat-convo .pc-chat-list{background:#f6f8f4;border-radius:10px;padding:10px 12px;}
+    /* 备忘录 */
+    .pc-note{background:#fffdf5;border:1px solid #f0ead0;border-radius:10px;padding:10px 12px;margin-bottom:8px;}
+    .pc-note-body{font-size:13px;line-height:2;color:#4a423a;white-space:pre-wrap;}
+    .pc-note-head{display:flex;justify-content:space-between;margin-bottom:6px;}
+    .pc-note-title{font-weight:600;font-size:14px;color:#5a4a2a;}
+    .pc-note-date{font-size:11px;color:var(--muted);}
+    /* 备忘录列表项 */
+    .pc-note-row{padding:12px 6px;border-bottom:1px solid #f0ece2;cursor:pointer;}
+    .pc-note-row:active{background:#fbf8ee;}
+    .pc-note-row-title{font-weight:600;font-size:14px;color:#5a4a2a;}
+    .pc-note-row-preview{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .pc-note-read-head{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0 10px;border-bottom:1px solid #f0ead0;margin-bottom:12px;}
+    /* 邮箱 */
+    .pc-mail-sec{margin-bottom:12px;}
+    .pc-mail-sec-title{font-weight:600;font-size:13px;color:#26402f;margin-bottom:6px;border-bottom:1px solid #efeae0;padding-bottom:4px;}
+    .pc-mail-item{background:#f8f6f0;border-radius:8px;padding:8px 10px;margin-bottom:6px;position:relative;}
+    .pc-mail-item.rel{border-left:3px solid #c48a8a;}
+    .pc-mail-row1{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);}
+    .pc-mail-from{font-weight:500;color:#4a423a;}
+    .pc-mail-subject{font-size:13px;font-weight:600;color:#26402f;margin:2px 0;}
+    .pc-mail-preview{font-size:12px;color:#6b736b;line-height:1.5;}
+    .pc-mail-tag{display:inline-block;margin-top:4px;font-size:10px;background:#c48a8a22;color:#a05a5a;padding:1px 6px;border-radius:4px;}
+    .pc-mail-sub{font-size:11.5px;color:var(--muted);line-height:1.4;margin-top:1px;}
+    /* 邮件详情 */
+    .pc-mail-read-subject{font-size:16px;font-weight:700;color:#26402f;line-height:1.4;}
+    .pc-mail-read-sub{font-size:13px;color:var(--muted);margin:4px 0 12px;line-height:1.5;}
+    .pc-mail-read-meta{background:#f6f8f4;border-radius:10px;padding:10px 12px;margin-bottom:14px;}
+    .pm-meta-row{display:flex;gap:8px;font-size:12px;padding:3px 0;align-items:baseline;}
+    .pm-meta-k{color:var(--muted);min-width:44px;flex:0 0 auto;}
+    .pm-meta-v{color:#3a423a;word-break:break-all;}
+    .pc-mail-read-body{font-size:13px;line-height:1.9;color:#3a423a;white-space:pre-wrap;}
+    /* 钱包 */
+    .pc-wallet-balance{background:linear-gradient(135deg,#88a598,#9bb3c4);color:#fff;border-radius:12px;padding:14px 16px;margin-bottom:10px;font-size:14px;}
+    .pc-wallet-balance b{font-size:22px;margin-left:4px;}
+    .pc-wallet-list{display:flex;flex-direction:column;gap:4px;}
+    .pc-wallet-row{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid #f0ece2;font-size:12.5px;}
+    .pc-wallet-desc{flex:1;color:#3a423a;}
+    .pc-wallet-amount{font-weight:600;font-size:13px;}
+    .pc-wallet-amount.in{color:#88a598;}
+    .pc-wallet-amount.out{color:#c48a8a;}
+    .pc-wallet-date{font-size:11px;color:var(--muted);min-width:42px;text-align:right;}
+    /* 上锁文件夹 */
+    .pc-sec-item{background:#2a2622;border-radius:10px;margin-bottom:8px;overflow:hidden;}
+    .pc-sec-head{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;}
+    .pc-sec-type{font-size:12px;color:#d8c8a8;font-weight:500;flex:1;}
+    .pc-sec-deleted{font-size:10px;background:#8a3a3a;color:#fff;padding:1px 6px;border-radius:4px;}
+    .pc-sec-toggle{font-size:11px;color:#a89878;}
+    .pc-sec-detail{padding:0 12px 12px;font-size:12.5px;line-height:1.8;color:#d8d4c8;}
+    .pc-sec-label{font-size:10px;color:#8a7a5a;letter-spacing:1px;margin:8px 0 4px;text-transform:uppercase;}
+    .pc-sec-caption{color:#c8b898;white-space:pre-wrap;}
+    .pc-sec-photo-ph{background:#3a3632;border-radius:8px;padding:30px;text-align:center;color:#888;font-size:12px;}
+    .pc-sec-ambient{color:#b0a898;margin-bottom:6px;font-style:italic;}
+    .pc-sec-transcript{color:#d8d4c8;white-space:pre-wrap;}
+    .pc-sec-memo-body{color:#d8c8b8;white-space:pre-wrap;font-family:Georgia,'STSong',serif;}
+    /* 浏览器 */
+    .pc-browser-item{background:#f6f8f4;border-radius:8px;padding:8px 10px;margin-bottom:6px;cursor:pointer;}
+    .pc-browser-q{font-size:11px;color:var(--muted);}
+    .pc-browser-title{font-size:13px;font-weight:600;color:#3a5a7a;margin:2px 0;}
+    .pc-browser-content{font-size:12px;color:#4a423a;line-height:1.6;margin-top:4px;}
+    .pc-browser-date{font-size:10px;color:var(--muted);margin-top:2px;}
+    /* 浏览器列表 + 详情 */
+    .pc-browser-row{padding:12px 6px;border-bottom:1px solid #f0ece2;cursor:pointer;}
+    .pc-browser-row:active{background:#f3f6f4;}
+    .pc-browser-read-q{font-size:12px;color:var(--muted);margin-bottom:4px;}
+    .pc-browser-read-title{font-size:16px;font-weight:700;color:#3a5a7a;line-height:1.4;margin-bottom:6px;}
+    .pc-browser-read-content{font-size:13px;line-height:1.9;color:#4a423a;white-space:pre-wrap;margin-top:10px;background:#f6f8f4;border-radius:10px;padding:12px 14px;}
+  </style>
+</head>
+<body>
+<div class="phone">
+  <!-- 状态栏 -->
+  <div class="statusbar">
+    <span class="time" id="clock">11:16</span>
+    <span class="sb-icons">
+      <!-- 信号 -->
+      <svg width="17" height="11" viewBox="0 0 17 11" fill="none" stroke="#3b3a37" stroke-width="1.4"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="1"/><rect x="9" y="2" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+      <!-- wifi -->
+      <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="#3b3a37" stroke-width="1.4" stroke-linecap="round"><path d="M1 4.2C4.2 1.6 11.8 1.6 15 4.2"/><path d="M3.2 6.6C5.4 4.9 10.6 4.9 12.8 6.6"/><path d="M5.4 9C6.6 8 9.4 8 10.6 9"/><circle cx="8" cy="10.4" r=".9" fill="#3b3a37" stroke="none"/></svg>
+      <!-- 电池 -->
+      <svg width="24" height="11" viewBox="0 0 24 11" fill="none" stroke="#3b3a37" stroke-width="1.2"><rect x="0.6" y="0.6" width="20" height="9.8" rx="2.4"/><rect x="2.2" y="2.2" width="15" height="6.6" rx="1.2" fill="#3b3a37" stroke="none"/><rect x="22" y="3.5" width="1.8" height="4" rx="1" fill="#3b3a37" stroke="none"/></svg>
+    </span>
+  </div>
+
+  <div class="screens">
+    <!-- ============ 首页 ============ -->
+    <div class="screen active" id="screen-home">
+      <div class="home-inner">
+        <div class="greeting" id="greet">下午好</div>
+        <div class="greeting-big">你的小手机</div>
+        <div class="app-grid">
+          <div class="app-tile" data-action="open-app" data-app="settings">
+            <div class="app-icon">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#88a598" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
+            </div>
+            <div class="app-label">设置</div>
+          </div>
+          <div class="app-tile" data-action="open-app" data-app="wechat">
+            <div class="app-icon">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#88a598" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h13a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H9l-4 3v-3a3 3 0 0 1-1-2.2V8.5a3 3 0 0 1 3-3z"/><path d="M8 9.5h6M8 12.5h4"/></svg>
+            </div>
+            <div class="app-label">微信</div>
+          </div>
+          <div class="app-tile" data-action="open-app" data-app="worldbook">
+            <div class="app-icon">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#88a598" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.3 4.8 7.6 4.4 5.2 5.2 3 6 2 8.2 2.4 10.4c.3 1.6 1.6 3 3.5 3.6"/><path d="M12 6.5C13.7 4.8 16.4 4.4 18.8 5.2c2.2.8 3.2 3 2.8 5.2-.3 1.6-1.6 3-3.5 3.6"/><path d="M12 6.5v11M5.9 14c.6 2.6 2.7 4.6 6.1 5 3.4-.4 5.5-2.4 6.1-5"/></svg>
+            </div>
+            <div class="app-label">世界书</div>
+          </div>
+          <div class="app-tile" data-action="open-app" data-app="phonecheck">
+            <div class="app-icon">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#88a598" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M10.5 18.5h3"/><circle cx="12" cy="6" r="2"/><path d="M12 8v4M10.3 9.7l3.4 0"/></svg>
+            </div>
+            <div class="app-label">查手机</div>
+          </div>
+          <div class="app-tile" data-action="open-app" data-app="memory">
+            <div class="app-icon">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#88a598" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v13H4z"/><path d="M4 5.5l3 4 4-3 3 4 3-2 3 3"/><path d="M8 13.5h6M8 16.5h4"/></svg>
+            </div>
+            <div class="app-label">记忆库</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 设置 ============ -->
+    <div class="screen" id="screen-settings">
+      <div class="app-header">
+        <button class="icon-btn" data-action="go-home" aria-label="返回">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+        </button>
+        <div class="title">设置</div>
+        <div class="spacer"></div>
+        <button class="header-action" data-action="api-new">+ 新建</button>
+      </div>
+      <div class="screen-body">
+        <div class="sec-title">聊天 API（可保存多个，选一个作为默认）</div>
+        <div id="apiList"></div>
+
+        <!-- 新建/编辑表单 -->
+        <div class="card" id="apiForm" style="display:none;">
+          <div class="field">
+            <label>名称（便于区分）</label>
+            <input id="apiName" placeholder="例如：我的GPT / 本地Ollama" />
+          </div>
+          <div class="field">
+            <label>API 地址（Base URL，无需带 /chat/completions）</label>
+            <input id="apiUrl" placeholder="例如 https://api.example.com/v1；自托管 New API/one-api 也填到 /v1 为止，如 https://你的域名/v1" />
+          </div>
+          <div class="field">
+            <label>API Key</label>
+            <input id="apiKey" type="password" placeholder="sk-..." />
+          </div>
+          <div class="row" style="margin-bottom:12px;">
+            <select id="apiTemplate" style="flex:1;">
+              <option value="">— 一键填入常见 provider —</option>
+              <option value="openai">OpenAI 官方</option>
+              <option value="deepseek">DeepSeek</option>
+              <option value="moonshot">Moonshot Kimi</option>
+              <option value="qwen">通义千问 DashScope（OpenAI 兼容）</option>
+              <option value="zhipu">智谱 GLM（OpenAI 兼容）</option>
+              <option value="hunyuan">腾讯混元（OpenAI 兼容）</option>
+              <option value="tianmei">海睿天美</option>
+              <option value="gemini">Google Gemini 原生</option>
+              <option value="anthropic">Anthropic Claude 原生</option>
+              <option value="ollama">本地 Ollama</option>
+              <option value="newapi">自托管 New API / one-api</option>
+            </select>
+          </div>
+          <div class="row" style="margin-bottom:12px;">
+            <button class="btn btn-ghost btn-sm" data-action="api-pull">拉取模型</button>
+            <button class="btn btn-ghost btn-sm" data-action="api-test">🔧 测试连接</button>
+            <span class="hint" id="apiPullHint"></span>
+          </div>
+          <div class="field">
+            <label>选择模型</label>
+            <select id="apiModel"><option value="">— 请先拉取模型 —</option></select>
+          </div>
+          <div class="row">
+            <button class="btn btn-primary" data-action="api-save">保存</button>
+            <button class="btn btn-ghost" data-action="api-cancel">取消</button>
+          </div>
+          <div class="hint">调用格式兼容 OpenAI：GET {地址}/models 拉取模型，POST {地址}/chat/completions 对话。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 微信 ============ -->
+    <div class="screen" id="screen-wechat">
+      <!-- 列表视图 -->
+      <div id="wxListScreen" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+        <div class="app-header">
+          <button class="icon-btn" data-action="go-home" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title">微信</div>
+          <div class="spacer"></div>
+          <button class="icon-btn" data-action="wx-goto-contacts" aria-label="选择角色">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <div class="screen-body" id="wxList" style="padding:0;"></div>
+      </div>
+
+      <!-- 人设编辑视图 -->
+      <div id="wxEditScreen" style="display:none;flex-direction:column;flex:1;min-height:0;">
+        <div class="app-header">
+          <button class="icon-btn" data-action="wx-persona-back" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title" id="personaTitle">新建人设</div>
+          <div class="spacer"></div>
+          <button class="header-action" data-action="persona-save">保存</button>
+        </div>
+        <div class="screen-body">
+          <div class="field"><label>姓名</label><input id="pName" placeholder="角色名字，如：小柒" /></div>
+          <div class="field"><label>备注</label><input id="pRemark" placeholder="你的称呼 / 备注信息" /></div>
+          <div class="field"><label>角色设定</label><textarea id="pSetting" rows="6" placeholder="描述这个角色的性格、身份、说话风格、与你的关系……"></textarea></div>
+          <div class="field">
+            <label>世界书绑定</label>
+            <div class="bind-list" id="wbBindList"></div>
+            <div class="hint">“全局默认”的世界书对所有角色自动生效（已锁定）；“局部”世界书需手动勾选。角色回复必须严格遵守已勾选的世界书。</div>
+          </div>
+          <button class="btn btn-danger btn-sm" data-action="persona-delete" id="personaDelete" style="display:none;">删除该人设</button>
+        </div>
+      </div>
+
+      <!-- 聊天视图 -->
+      <div id="wxChatScreen" style="display:none;flex-direction:column;flex:1;min-height:0;position:relative;">
+        <div class="app-header">
+          <button class="icon-btn" data-action="wx-chat-back" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title" id="chatTitle">对话</div>
+          <div class="spacer"></div>
+          <button class="icon-btn" data-action="wx-edit-current" aria-label="编辑人设">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+          </button>
+        </div>
+        <div class="chat-scroll" id="chatScroll"></div>
+
+        <!-- + 功能栏 -->
+        <div class="plus-panel" id="plusPanel">
+          <div class="plus-row">
+            <div class="plus-func" data-action="wx-voice-open">
+              <div class="pf-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+              <div class="pf-label">发语音</div>
+            </div>
+            <div class="plus-func" data-action="wx-photo-open">
+              <div class="pf-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+              <div class="pf-label">发照片</div>
+            </div>
+            <div class="plus-func" data-action="wx-sticker-open">
+              <div class="pf-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.2 1.3 2.8 2 3.5 2s2.3-.7 3.5-2"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/></svg></div>
+              <div class="pf-label">表情包</div>
+            </div>
+            <div class="plus-func" data-action="wx-offline-open">
+              <div class="pf-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></div>
+              <div class="pf-label">线下</div>
+            </div>
+            <div class="plus-func" data-action="wx-command-open">
+              <div class="pf-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M8 10l3 2-3 2M13 14h3"/></svg></div>
+              <div class="pf-label">输入命令</div>
+            </div>
+            <div class="plus-func" data-action="wx-transfer-open">
+              <div class="pf-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M8.5 9.5h7"/></svg></div>
+              <div class="pf-label">转账</div>
+            </div>
+          </div>
+          <div id="plusBody"></div>
+        </div>
+
+        <!-- 长按/右击气泡弹出的两按钮菜单 -->
+        <div class="bubble-mask" id="bubbleMask" data-action="bm-mask" style="display:none;"></div>
+        <div class="bubble-menu" id="bubbleMenu" style="display:none;">
+          <button class="bm-btn" data-action="bm-quote"><span class="bm-icon">❝</span>引用对话</button>
+          <button class="bm-btn" data-action="bm-edit"><span class="bm-icon">✏️</span>编辑</button>
+          <button class="bm-btn danger" data-action="bm-delete"><span class="bm-icon">🗑</span>删除消息</button>
+        </div>
+
+        <!-- 转账详情弹窗：点开转账卡片时弹出 -->
+        <div class="tx-mask" id="txMask" data-action="tx-close" style="display:none;"></div>
+        <div class="tx-detail" id="txDetail" style="display:none;"></div>
+
+        <!-- 编辑消息弹窗：长按/右击菜单点「编辑」时弹出 -->
+        <div class="edit-mask" id="editMask" data-action="edit-cancel" style="display:none;">
+          <div class="edit-pop" id="editPop">
+            <div class="edit-pop-title">编辑消息</div>
+            <textarea class="edit-input" id="editInput" placeholder="修改这条消息…"></textarea>
+            <div class="edit-pop-actions">
+              <button class="e-btn cancel" data-action="edit-cancel">取消</button>
+              <button class="e-btn save" data-action="edit-save">保存</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 引用预览条 -->
+        <div class="quote-bar" id="quoteBar" style="display:none;"></div>
+        <!-- 输入栏 -->
+        <div class="chat-inputbar">
+          <button class="ib-btn" data-action="wx-toggle-plus" aria-label="功能">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button class="ib-btn respond" data-action="wx-respond">响应</button>
+          <input class="ib-input" id="chatInput" placeholder="说点什么…" />
+          <button class="ib-send" data-action="wx-send" aria-label="发送">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-7-7 16-2.5-6.5L4 12z"/></svg>
+          </button>
+        </div>
+        <input type="file" id="stickerInput" accept="image/*" multiple style="display:none;" />
+      </div>
+
+      <!-- 线下剧情视图 -->
+      <div id="wxOfflineScreen" style="display:none;flex-direction:column;flex:1;min-height:0;position:relative;">
+        <div class="app-header">
+          <button class="icon-btn" data-action="wx-offline-back" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title" id="offlineTitle">线下剧情</div>
+          <div class="offline-sub" id="offlinePlayerSub"></div>
+          <div class="spacer"></div>
+          <span class="offline-badge">剧情模式</span>
+        </div>
+        <div class="chat-scroll offline-scroll" id="offlineScroll"></div>
+        <div class="chat-inputbar">
+          <button class="ib-btn respond" data-action="offline-respond" aria-label="响应">响应</button>
+          <input class="ib-input" id="offlineInput" placeholder="输入剧情指令 / 你要做的行动…" />
+          <button class="ib-send" data-action="offline-send" aria-label="发送">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-7-7 16-2.5-6.5L4 12z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 玩家人设编辑 -->
+      <div id="wxPlayerEditScreen" style="display:none;flex-direction:column;flex:1;min-height:0;">
+        <div class="app-header">
+          <button class="icon-btn" data-action="wx-player-back" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title" id="playerTitle">新建玩家人设</div>
+          <div class="spacer"></div>
+          <button class="header-action" data-action="player-save">保存</button>
+        </div>
+        <div class="screen-body">
+          <div class="field"><label>姓名</label><input id="plName" placeholder="玩家名字，如：我 / 阿瑶 / 沈彻" /></div>
+          <div class="field"><label>人设设定</label><textarea id="plSetting" rows="8" placeholder="描述你（玩家）的身份、与该角色的关系、性格与说话方式等。"></textarea>
+          <div class="hint">该人设会在对话时发给角色，角色将据此理解你们的身份关系并以符合关系的方式与你聊天。每个人设可绑定给不同角色。</div></div>
+          <button class="btn btn-danger btn-sm" data-action="player-delete" id="playerDelete" style="display:none;">删除该玩家人设</button>
+        </div>
+      </div>
+
+      <!-- 玩家人设选择（用于聊天界面切换） -->
+      <div id="wxPlayerSelectScreen" style="display:none;flex-direction:column;flex:1;min-height:0;">
+        <div class="app-header">
+          <button class="icon-btn" data-action="wx-back-chat" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title">选择玩家人设</div>
+          <div class="spacer"></div>
+          <button class="header-action" data-action="wx-new-player">+ 新建</button>
+        </div>
+        <div class="screen-body" id="playerSelectList"></div>
+      </div>
+
+      <!-- 通讯录（角色人设） -->
+      <div id="wxContactsScreen" style="display:none;flex-direction:column;flex:1;min-height:0;">
+        <div class="app-header">
+          <div class="title">通讯录</div>
+          <div class="spacer"></div>
+          <button class="icon-btn" data-action="wx-new-persona" aria-label="新建角色">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <div class="screen-body" id="wxContacts" style="padding:0;"></div>
+      </div>
+
+      <!-- 我（玩家人设） -->
+      <div id="wxMeScreen" style="display:none;flex-direction:column;flex:1;min-height:0;">
+        <div class="app-header">
+          <div class="title">我</div>
+          <div class="spacer"></div>
+          <button class="icon-btn" data-action="wx-new-player" aria-label="新建玩家人设">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <div class="screen-body" id="wxMeList" style="padding:0;"></div>
+      </div>
+
+      <!-- 角色详情 -->
+      <div id="wxContactDetailScreen" style="display:none;flex-direction:column;flex:1;min-height:0;">
+        <div class="app-header">
+          <button class="icon-btn" data-action="wx-contact-back" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title" id="contactTitle">角色</div>
+          <div class="spacer"></div>
+          <button class="header-action" data-action="wx-contact-edit">编辑</button>
+        </div>
+        <div class="screen-body" id="wxContactDetail"></div>
+      </div>
+
+      <!-- 底部功能栏 -->
+      <div class="wx-tabbar" id="wxTabBar">
+        <div class="wx-tab active" data-action="wx-tab-chat" data-tab="chat">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 4V5z"/></svg>
+          <span>聊天</span>
+        </div>
+        <div class="wx-tab" data-action="wx-tab-contacts" data-tab="contacts">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.5a3 3 0 0 1 0 5.8M16.5 19a5.5 5.5 0 0 0-3-4.9"/></svg>
+          <span>通讯录</span>
+        </div>
+        <div class="wx-tab" data-action="wx-tab-me" data-tab="me">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+          <span>我</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 世界书 ============ -->
+    <div class="screen" id="screen-worldbook">
+      <div class="app-header">
+        <button class="icon-btn" data-action="go-home" aria-label="返回">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+        </button>
+        <div class="title">世界书</div>
+        <div class="spacer"></div>
+        <button class="header-action" data-action="wb-new">+ 新建</button>
+      </div>
+      <div class="screen-body">
+        <div class="sec-title">角色回复必须遵守的守则</div>
+        <div id="wbList"></div>
+
+        <div class="card" id="wbForm" style="display:none;">
+          <div class="field"><label>名称</label><input id="wbName" placeholder="如：基础世界观 / 关系守则" /></div>
+          <div class="row">
+            <div class="field" style="flex:1;margin-bottom:12px;"><label>分组</label><input id="wbGroup" placeholder="如：通用 / 剧情" /></div>
+          </div>
+          <div class="field">
+            <label>生效范围</label>
+            <select id="wbScope">
+              <option value="global">全局默认生效（所有角色自动遵守）</option>
+              <option value="local">局部手动勾选（在角色编辑里勾选才生效）</option>
+            </select>
+          </div>
+          <div class="field"><label>内容（守则正文）</label><textarea id="wbContent" rows="6" placeholder="写下这条世界书规定的设定、规则或背景……"></textarea></div>
+          <div class="row">
+            <button class="btn btn-primary" id="wbSaveBtn" data-action="wb-save">保存</button>
+            <button class="btn btn-ghost" data-action="wb-cancel">取消</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 记忆库 ============ -->
+    <div class="screen" id="screen-memory">
+      <!-- 视图1：选择角色 -->
+      <div class="mem-view" id="memRoleView">
+        <div class="app-header">
+          <button class="icon-btn" data-action="go-home" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title">记忆库</div>
+          <div class="spacer"></div>
+        </div>
+        <div class="screen-body">
+          <div class="mem-hint">按角色手动整理对话记忆。点击「立即总结」会把该角色此前所有未总结的微信聊天与线下剧情压缩成一条带时间戳的总结；后续聊天只读取【最近一次总结之后】的新消息+此前所有总结，从而节省上下文（人设/世界书/玩家人设始终完整加载，不参与截断）。本地原始聊天仍然保留。</div>
+          <div class="sec-title">选择要整理的角色</div>
+          <div id="memRoleList"></div>
+        </div>
+      </div>
+      <!-- 视图2：角色详情（总结时间线） -->
+      <div class="mem-view" id="memDetailView" style="display:none;">
+        <div class="app-header">
+          <button class="icon-btn" data-action="mem-back-role" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title" id="memDetailTitle">记忆库</div>
+          <div class="spacer"></div>
+          <button class="header-action" id="memSummarizeBtn" data-action="mem-summarize">立即总结</button>
+        </div>
+        <div class="screen-body">
+          <div class="mem-summary-meta" id="memSummaryMeta"></div>
+          <div class="sec-title">历史总结（按时间从早到晚）</div>
+          <div id="memCheckpointList"></div>
+          <div class="mem-empty" id="memEmpty" style="display:none;">还没有任何总结。点右上角「立即总结」创建第一条记忆总结。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 查手机 ============ -->
+    <div class="screen" id="screen-phonecheck">
+      <!-- 视图1：选角色 -->
+      <div class="pc-view" id="pcRoleView">
+        <div class="app-header">
+          <button class="icon-btn" data-action="go-home" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title">查手机</div>
+          <div class="spacer"></div>
+        </div>
+        <div class="screen-body">
+          <div class="sec-title">选择要查看手机的角色</div>
+          <div id="pcRoleList"></div>
+        </div>
+      </div>
+      <!-- 视图2：6 板块菜单 -->
+      <div class="pc-view" id="pcMenuView" style="display:none;">
+        <div class="app-header">
+          <button class="icon-btn" data-action="pc-back-role" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title" id="pcMenuTitle">查手机</div>
+          <div class="spacer"></div>
+          <button class="header-action" id="pcGenAllBtn" data-action="pc-gen-all">一键生成</button>
+        </div>
+        <div class="screen-body">
+          <div class="pc-hint" id="pcMenuHint">点击任一板块进入查看；或点右上「一键生成」一次生成全部内容。</div>
+          <div class="pc-board-grid" id="pcBoardGrid"></div>
+        </div>
+      </div>
+      <!-- 视图3：单板块详情 -->
+      <div class="pc-view" id="pcDetailView" style="display:none;">
+        <div class="app-header">
+          <button class="icon-btn" data-action="pc-back-menu" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="title" id="pcDetailTitle">板块</div>
+          <div class="spacer"></div>
+          <button class="header-action" data-action="pc-gen-one" data-cat="" id="pcGenOneBtn">生成</button>
+        </div>
+        <div class="screen-body" id="pcDetailBody"></div>
+      </div>
+    </div>
+  </div>
+  <div class="homebar" data-action="go-home"><div class="bar"></div></div>
+  <div class="toast" id="toast"></div>
+
+  <!-- 角色状态卡弹窗：点微信 / 线下剧情里角色头像时弹出（置于 .screens 级，与各 .screen 同级，确保任意子屏都可见） -->
+  <div class="mood-mask" id="moodMask" style="display:none;">
+    <div class="mood-pop" id="moodPop">
+      <div class="mood-pop-head">
+        <div class="mood-pop-avatar" id="moodAvatar">陈</div>
+        <div class="mood-pop-name" id="moodName">角色</div>
+        <button class="mood-pop-close" data-action="mood-close" aria-label="关闭">×</button>
+      </div>
+      <div class="mood-pop-time" id="moodTime"></div>
+      <div class="mood-row"><span class="mood-key">心情</span><span class="mood-val" id="moodMood">—</span></div>
+      <div class="mood-row"><span class="mood-key">状态</span><span class="mood-val" id="moodStatus">—</span></div>
+      <div class="mood-row"><span class="mood-key">心声</span><span class="mood-val" id="moodInner">—</span></div>
+      <div class="mood-empty" id="moodEmpty" style="display:none;">还没有生成状态卡。点一次「响应」让角色回复后，会自动生成 TA 此刻的心情 / 状态 / 心声；之后每次响应都会同步刷新。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ 状态管理 ============ */
+const LS={apis:'mp_apis',personas:'mp_personas',worldbooks:'mp_worldbooks',stickers:'mp_stickers',activeApi:'mp_activeApi',playerPersonas:'mp_playerPersonas',phoneData:'mp_phone'};
+function load(k,def){try{const v=localStorage.getItem(k);return v?JSON.parse(v):def;}catch(e){return def;}}
+function saveAll(){
+  localStorage.setItem(LS.apis,JSON.stringify(state.apis));
+  localStorage.setItem(LS.personas,JSON.stringify(state.personas));
+  localStorage.setItem(LS.worldbooks,JSON.stringify(state.worldbooks));
+  localStorage.setItem(LS.stickers,JSON.stringify(state.stickers));
+  localStorage.setItem(LS.activeApi,state.activeApi);
+  localStorage.setItem(LS.playerPersonas,JSON.stringify(state.playerPersonas));
+  localStorage.setItem(LS.phoneData,JSON.stringify(state.phoneData));
+}
+let state={
+  apis:load(LS.apis,[]),
+  personas:load(LS.personas,[]),
+  worldbooks:load(LS.worldbooks,[]),
+  stickers:load(LS.stickers,[]),
+  activeApi:load(LS.activeApi,''),
+  playerPersonas:load(LS.playerPersonas,[]),
+  phoneData:load(LS.phoneData,{})
+};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const nowTime=()=>{const d=new Date();return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');};
+const AV_COLORS=['#88a598','#9bb3c4','#c9a88a','#a99bc4','#c48a8a','#8ac4b0','#c4b58a'];
+function avatarColor(id){let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))%AV_COLORS.length;return AV_COLORS[h];}
+/* 默认玩家人设「我」：始终存在，玩家中未单独设置/选择时自动使用 */
+const DEFAULT_PLAYER={id:'__default_me__',name:'我',characterSetting:'',isDefault:true};
+function getPlayerById(id){if(id===DEFAULT_PLAYER.id)return DEFAULT_PLAYER;return state.playerPersonas.find(pl=>pl.id===id);}
+function isActivePlayer(p,id){if(id===DEFAULT_PLAYER.id)return !p||!p.playerId;return !!(p&&p.playerId===id);}
+/* 对话线程：同一个角色可绑定不同玩家身份，各开一条独立对话（记忆互通于同角色+同玩家） */
+function threadKey(p){return (p&&p.playerId)||DEFAULT_PLAYER.id;}
+function curThread(p){
+  if(!p)return null;
+  p.threads=p.threads||{};
+  const k=threadKey(p);
+  if(!p.threads[k])p.threads[k]=[];
+  return p.threads[k];
+}
+/* 兼容旧数据：把角色上的 p.chats 迁移进按玩家身份分组的 p.threads */
+state.personas.forEach(p=>{
+  if(p&&p.chats){const k=threadKey(p);p.threads=p.threads||{};if(!p.threads[k])p.threads[k]=p.chats;delete p.chats;}
+  if(p)p.threads=p.threads||{};
+  if(p)p.memoryCheckpoints=p.memoryCheckpoints||[];
+});
+
+/* ============ 通用 UI ============ */
+function toast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200);
+}
+function $(id){return document.getElementById(id);}
+function openApp(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $('screen-'+name).classList.add('active');
+  if(name==='settings')renderApiList();
+  if(name==='worldbook')renderWbList();
+  if(name==='phonecheck')renderPcScreen();
+  if(name==='memory')renderMemoryRoleView();
+  if(name==='wechat'){showWxTab('chat');}
+}
+function goHome(){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $('screen-home').classList.add('active');
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-action]');if(!el)return;
+  const a=el.dataset.action;
+  const map={
+    'open-app':()=>openApp(el.dataset.app),
+    'go-home':goHome,
+    'mem-back-role':()=>renderMemoryRoleView(),
+    'mem-open':()=>renderMemoryDetail(el.dataset.pid),
+    'mem-summarize':()=>doSummarizeMemory(),
+    'mem-edit-cp':()=>startEditMemoryCheckpoint(el.dataset.cpid),
+    'mem-toggle-cp':()=>toggleMemoryCheckpointFold(el.dataset.cpid),
+    'mem-save-edit':()=>saveMemoryCheckpointEdit(el.dataset.cpid),
+    'mem-cancel-edit':()=>cancelMemoryCheckpointEdit(el.dataset.cpid),
+    'mem-delete':()=>deleteMemoryCheckpoint(el.dataset.cpid),
+    'api-new':showApiForm,
+    'api-cancel':()=>{$('apiForm').style.display='none';},
+    'api-pull':pullModels,
+    'api-template':applyApiTemplate,
+    'api-test':testApiConn,
+    'api-save':saveApi,
+    'api-setdefault':()=>setDefaultApi(el.dataset.id),
+    'api-delete':()=>deleteApi(el.dataset.id),
+    'wx-new-persona':()=>openPersonaEditor(null),
+    'wx-goto-contacts':()=>showWxTab('contacts'),
+    'wx-tab-chat':()=>showWxTab('chat'),
+    'wx-tab-contacts':()=>showWxTab('contacts'),
+    'wx-tab-me':()=>showWxTab('me'),
+    'wx-open-convo':()=>{
+      const p=state.personas.find(x=>x.id===el.dataset.pid);if(!p)return;
+      p.playerId=(el.dataset.k&&el.dataset.k!==DEFAULT_PLAYER.id)?el.dataset.k:null;
+      openChat(p.id);
+    },
+    'wx-open-contact':()=>renderContactDetail(el.dataset.id),
+    'wx-start-convo':()=>{
+      const p=state.personas.find(x=>x.id===el.dataset.pid);if(!p)return;
+      p.playerId=(el.dataset.k&&el.dataset.k!==DEFAULT_PLAYER.id)?el.dataset.k:null;
+      openChat(p.id);
+    },
+    'wx-contact-back':()=>showWxTab('contacts'),
+    'wx-contact-edit':()=>openPersonaEditor(wx.curPersonaId),
+    'wx-persona-back':()=>showWxTab('contacts'),
+    'wx-chat-back':()=>showWxTab('chat'),
+    'wx-player-back':()=>showWxTab('me'),
+    'wx-edit-persona':()=>openPersonaEditor(el.dataset.id),
+    'wx-edit-current':()=>openPersonaEditor(wx.curPersonaId),
+    'wx-show-mood':()=>showMoodPop(el.closest('#wxOfflineScreen')?'offline':'wx'),
+    'mood-close':()=>hideMoodPop(),
+    'wx-toggle-plus':togglePlus,
+    'wx-voice-open':showVoiceCompose,
+    'wx-photo-open':showPhotoCompose,
+    'wx-sticker-open':showStickerTray,
+    'wx-respond':wxRespond,
+    'wx-send':wxSendInput,
+    'wx-offline-open':openOffline,
+    'wx-command-open':showCommandBox,
+    'wx-command-send':wxSendCommand,
+    'wx-command-cancel':closePlus,
+    'wx-send-photo':wxSendPhoto,
+    'wx-quote':()=>setQuote(el.dataset.id),
+    'wx-clear-quote':clearQuote,
+    'bm-quote':()=>{const m=$('bubbleMenu');if(!m||!m.dataset.msgId)return;hideBubbleMenu();setQuote(m.dataset.msgId);},
+    'bm-edit':()=>{const m=$('bubbleMenu');if(!m||!m.dataset.msgId)return;openEditMsg(m.dataset.msgId,m.dataset.box);},
+    'bm-delete':()=>{const m=$('bubbleMenu');if(!m||!m.dataset.msgId)return;hideBubbleMenu();const box=m.dataset.box==='offline'?'offlineScroll':'chatScroll';const rerender=box==='offlineScroll'?renderOffline:renderChat;const scrollFn=box==='offlineScroll'?scrollOffline:scrollChat;doDeleteMsg(m.dataset.msgId,rerender,scrollFn);},
+    'bm-mask':hideBubbleMenu,
+    'edit-save':saveEditMsg,
+    'edit-cancel':closeEditMsg,
+    'wx-transfer-open':showTransferBox,
+    'wx-send-transfer':wxSendTransfer,
+    'wx-collect-transfer':()=>collectTransfer(el.dataset.id),
+    'wx-return-transfer':()=>returnTransfer(el.dataset.id),
+    'wx-open-transfer':()=>{if(el.dataset.id)openTransferDetail(el.dataset.id);},
+    'tx-close':()=>closeTransferDetail(),
+    'wx-delete-sticker':()=>deleteSticker(el.dataset.id),
+    'wx-offline-back':offlineBack,
+    'offline-send':offlineSend,
+    'offline-respond':()=>{const p=curPersona();if(p)offlineRespond(true);},
+    'offline-edit':()=>{wx.editingId=el.dataset.id;renderOffline();const ta=$('offlineEditArea');if(ta){ta.focus();ta.selectionStart=ta.value.length;}},
+    'offline-edit-cancel':()=>{wx.editingId=null;renderOffline();},
+    'offline-edit-save':()=>{
+      const p=curPersona();if(!p)return;
+      const m=curThread(p).find(x=>x.id===el.dataset.id);
+      const ta=$('offlineEditArea');
+      if(m&&ta){m.content=ta.value;wx.editingId=null;saveAll();renderOffline();scrollOffline();}
+    },
+    'wx-import-stickers':()=>$('stickerInput').click(),
+    'wb-new':()=>{resetWbForm();$('wbForm').style.display='block';},
+    'wb-cancel':()=>{$('wbForm').style.display='none';resetWbForm();},
+    'wb-save':saveWb,
+    'wb-edit':()=>editWb(el.dataset.id),
+    'wb-delete':()=>deleteWb(el.dataset.id),
+    'wb-toggle':()=>toggleWb(el.dataset.id),
+    'persona-save':savePersona,
+    'persona-delete':()=>deletePersona(wx.curPersonaId),
+    'wx-new-player':()=>openPlayerEditor(null),
+    'wx-edit-player':()=>openPlayerEditor(el.dataset.id),
+    'player-save':savePlayer,
+    'player-delete':()=>deletePlayer(),
+    'wx-select-player':openPlayerSelect,
+    'wx-set-player':()=>{
+      const p=curPersona();if(!p)return;
+      const id=el.dataset.id;
+      p.playerId=(id&&id!==DEFAULT_PLAYER.id)?id:null;
+      saveAll();showWxView('chat');
+      refreshChatPlayerAvatar();renderChat();scrollChat();
+    },
+    'wx-back-chat':()=>{showWxView('chat');refreshChatPlayerAvatar();renderChat();},
+    'pc-open-menu':()=>{pc.curPersonaId=el.dataset.id;showPcView('pcMenuView');renderPcMenu();},
+    'pc-back-role':()=>{showPcView('pcRoleView');renderPcRole();},
+    'pc-open-detail':()=>{pc.curCat=el.dataset.cat;pc.curNpc=null;pc.curMail=null;pc.curNote=null;pc.curBrowser=null;showPcView('pcDetailView');renderPcDetail();},
+    'pc-back-menu':()=>{showPcView('pcMenuView');renderPcMenu();},
+    'pc-open-npc':()=>{pc.curNpc=parseInt(el.dataset.idx);renderPcDetail();},
+    'pc-back-npc':()=>{pc.curNpc=null;renderPcDetail();},
+    'pc-open-mail':()=>{pc.curMail={box:el.dataset.box,idx:parseInt(el.dataset.idx)};renderPcDetail();},
+    'pc-back-mail':()=>{pc.curMail=null;renderPcDetail();},
+    'pc-open-note':()=>{pc.curNote=parseInt(el.dataset.idx);renderPcDetail();},
+    'pc-back-note':()=>{pc.curNote=null;renderPcDetail();},
+    'pc-open-browser':()=>{pc.curBrowser=parseInt(el.dataset.idx);renderPcDetail();},
+    'pc-back-browser':()=>{pc.curBrowser=null;renderPcDetail();},
+    'pc-gen-all':genPcAll,
+    'pc-gen-one':()=>genPcOne(el.dataset.cat||pc.curCat),
+    'pc-toggle-secret':()=>pcToggleSecret(parseInt(el.dataset.idx))
+  };
+  if(map[a])map[a]();
+});
+
+/* ============ 时钟 / 问候 ============ */
+function tickClock(){
+  const d=new Date();const h=d.getHours();
+  $('clock').textContent=h.toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
+  const g=h<11?'早上好':h<13?'中午好':h<18?'下午好':'晚上好';
+  $('greet').textContent=g;
+}
+tickClock();setInterval(tickClock,30000);
+
+/* ============ 设置：API ============ */
+function maskKey(k){if(!k)return '—';return k.slice(0,4)+'••••••';}
+function renderApiList(){
+  const box=$('apiList');
+  if(!state.apis.length){box.innerHTML='<div class="empty">还没有配置任何 API。<br>点击右上角「新建」开始。</div>';return;}
+  box.innerHTML=state.apis.map(a=>{
+    const isDef=a.id===state.activeApi;
+    const fmt=detectApiFormat(a.url);
+    return `<div class="api-item">
+      <div class="api-top">
+        <span class="api-name">${esc(a.name)}</span>
+        <span class="badge ${fmt==='openai'?'':fmt==='gemini'?'green':'purple'}">${apiFormatLabel(fmt)}</span>
+        ${isDef?'<span class="badge">默认聊天</span>':'<span class="badge gray">未启用</span>'}
+      </div>
+      <div class="api-meta">地址：${esc(a.url||'—')}<br>Key：${maskKey(a.key)}<br>模型：${esc(a.model||'未选择')}</div>
+      <div class="api-actions">
+        ${isDef?'':'<button class="btn btn-ghost btn-sm" data-action="api-setdefault" data-id="'+a.id+'">设为默认</button>'}
+        <button class="btn btn-ghost btn-sm" data-action="api-delete" data-id="${a.id}">删除</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function showApiForm(){
+  $('apiForm').style.display='block';
+  $('apiName').value='';$('apiUrl').value='';$('apiKey').value='';
+  $('apiModel').innerHTML='<option value="">— 请先拉取模型 —</option>';
+  const tplEl=$('apiTemplate');if(tplEl){tplEl.value='';tplEl.onchange=applyApiTemplate;}
+  $('apiPullHint').textContent='';
+}
+/* Provider 模板一键填入（仅填地址，不填 Key） */
+const API_TEMPLATES={
+  openai:{url:'https://api.openai.com/v1',fmt:'openai',hint:'OpenAI 官方，Key 形如 sk-...'},
+  deepseek:{url:'https://api.deepseek.com/v1',fmt:'openai',hint:'DeepSeek，中文友好'},
+  moonshot:{url:'https://api.moonshot.cn/v1',fmt:'openai',hint:'Moonshot Kimi'},
+  qwen:{url:'https://dashscope.aliyuncs.com/compatible-mode/v1',fmt:'openai',hint:'通义千问兼容模式'},
+  zhipu:{url:'https://open.bigmodel.cn/api/paas/v4',fmt:'openai',hint:'智谱 GLM 兼容模式'},
+  hunyuan:{url:'https://api.hunyuan.cloud.tencent.com/v1',fmt:'openai',hint:'腾讯混元（OpenAI 兼容）'},
+  tianmei:{url:'https://api.tianmei.work/v1',fmt:'openai',hint:'海睿天美'},
+  gemini:{url:'https://generativelanguage.googleapis.com/v1beta',fmt:'gemini',hint:'Gemini 原生，Key 作为 ?key= 传'},
+  anthropic:{url:'https://api.anthropic.com',fmt:'anthropic',hint:'Anthropic 原生，模型需手动填'},
+  ollama:{url:'http://localhost:11434/v1',fmt:'openai',hint:'本地 Ollama，key 可填任意字符串'},
+  newapi:{url:'https://你的域名/v1',fmt:'openai',hint:'New API / one-api 等自托管：必须填到 /v1 截至，否则会返回登录页 HTML'}
+};
+function applyApiTemplate(){
+  const tpl=$('apiTemplate').value;if(!tpl)return;
+  const c=API_TEMPLATES[tpl];if(!c)return;
+  $('apiUrl').value=c.url;
+  $('apiPullHint').textContent='已套用 '+tpl+' 模板（'+c.hint+'），请填 Key 后点「拉取模型」或「测试连接」';
+  toast('已填入 '+tpl+' 模板');
+}
+/* 测试连接：拉一次 models 或最小请求，给出 HTTP/Content-Type/body 摘要 */
+async function testApiConn(){
+  const url=$('apiUrl').value.trim();
+  const key=$('apiKey').value.trim();
+  if(!url){toast('请先填地址');return;}
+  $('apiPullHint').textContent='测试中…';
+  const fmt=detectApiFormat(url);
+  const base=normalizeApiUrl(url);
+  const headers={'Authorization':fmt==='gemini'?undefined:('Bearer '+key)};
+  const lines=[];
+  try{
+    let probeUrl='';
+    if(fmt==='gemini'){
+      let u=base;if(!/\/v\d+(beta)?(\/|$)/.test(u))u=base+'/v1beta';
+      probeUrl=u.replace(/\/+$/,'')+'/models?key='+encodeURIComponent(key);
+      const r=await fetch(probeUrl);
+      lines.push('协议：'+apiFormatLabel(fmt));
+      lines.push('HTTP：'+r.status);
+      lines.push('Content-Type：'+(r.headers.get('content-type')||'—'));
+      const t=await r.text();
+      if(!r.ok){
+        if(isHtmlBody(t)){
+          const diag=await describeHtmlError(t);
+          lines.push('收到 HTML：'+diag.summary);
+          diag.guesses.forEach(g=>lines.push('  排查：'+g));
+        }else{
+          lines.push('Body（首 200 字）：'+(t.slice(0,200)||'（空）'));
+          try{const j=JSON.parse(t);lines.push('  错误：'+(j.error&&(j.error.message||j.error)||JSON.stringify(j).slice(0,180)));}catch(e){}
+        }
+      }else{
+        try{const j=JSON.parse(t);const ids=(j.models||[]).length||(j.data||[]).length||0;lines.push('模型数：'+ids+'（看起来正常）');}catch(e){lines.push('Body 首 120：'+t.slice(0,120));}
+      }
+    }else if(fmt==='anthropic'){
+      lines.push('协议：'+apiFormatLabel(fmt));
+      lines.push('Anthropic 官方无列出模型 endpoint，请直接发一个 /v1/messages 小请求验证。');
+      const body={model:'claude-3-5-sonnet-20241022',messages:[{role:'user',content:'ping'}],max_tokens:16,temperature:0};
+      const r=await fetch(base+'/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},body:JSON.stringify(body)});
+      lines.push('HTTP：'+r.status);
+      lines.push('Content-Type：'+(r.headers.get('content-type')||'—'));
+      const t=await r.text();
+      if(!r.ok){
+        if(isHtmlBody(t)){
+          const diag=await describeHtmlError(t);
+          lines.push('收到 HTML：'+diag.summary);
+          diag.guesses.forEach(g=>lines.push('  排查：'+g));
+        }else{lines.push('Body（首 200 字）：'+t.slice(0,200));}
+      }else{
+        try{const j=JSON.parse(t);lines.push('模型返回示例：'+((j.content&&j.content[0]&&j.content[0].text||'').slice(0,80)||JSON.stringify(j).slice(0,120)));}catch(e){lines.push('Body 首 120：'+t.slice(0,120));}
+      }
+    }else{
+      /* OpenAI 兼容：依次试候选路径。
+         核心原则：只要某条路径返回 JSON/SSE（无论 HTTP 状态），即视为已连到真实 API —— 立刻以此为准并停止；
+         只有返回 HTML 登录/首页页（假 200）才说明路径不对，继续试下一个。 */
+      let found=false;
+      for(const path of ['/v1/chat/completions', '/chat/completions', '/api/v1/chat/completions']){
+        const testUrl=base+path;
+        const testBody={model:apiModelGuessOrEmpty(),messages:[{role:'user',content:'ping'}],temperature:0,max_tokens:8};
+        let r,t='';
+        try{
+          r=await fetch(testUrl,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':'application/json, text/event-stream'},body:JSON.stringify(testBody)});
+          t=await r.text();
+        }catch(e){ lines.push('POST '+testUrl+'\n  → 网络失败：'+e.message+'（继续试下一个路径）'); continue; }
+        lines.push('POST '+testUrl+'\n  → HTTP '+r.status+' / '+(r.headers.get('content-type')||'—'));
+        if(respIsApiData(r,t)){
+          /* 命中真实 API：成功即可用，失败即真实错误，都停止试其它路径 */
+          found=true;
+          if(r.ok){
+            lines.push('  ✓ 路径可用（已能正确应答 '+path+'）');
+            lines.push('  建议 Base URL 填：'+base+'（程序会自动拼接 '+path+'）');
+          }else{
+            const msg=parseApiErrMsg(t);
+            lines.push('  ✗ 已连到服务器，但请求被拒/出错：'+msg);
+            lines.push('  说明：路径 '+path+' 是正确的 API 端点，请按上面的错误排查（通常是模型名 / Key / 额度问题，而非 URL）');
+            if(/model|not support|not found/i.test(msg))lines.push('  💡 模型名在该分组/账户中未配置：请确认「模型」框里的名称（如 claude-opus-4-6-kiro）已在你的 API 网关渠道里映射为可用模型；New API/one-api 需在对应渠道中填该模型名');
+            if(/api[ _-]?key|unauthorized|authentication|invalid/i.test(msg))lines.push('  💡 多为 Key 无效或分组无权限，请检查 Key 是否与所选分组匹配');
+          }
+          break;
+        }else if(isHtmlBody(t)){
+          const diag=await describeHtmlError(t);
+          lines.push('  HTML 返回：'+diag.summary+'（这是登录/首页页，说明此路径不对，继续试下一个）');
+          diag.guesses.forEach(g=>lines.push('    排查：'+g));
+        }else{
+          lines.push('  Body（首 200）：'+t.slice(0,200)+'（非 JSON 也非 HTML，继续试下一个）');
+        }
+      }
+      if(!found)lines.push('所有候选路径都返回了网页（HTML 登录/首页）或路由错误，未命中 API 端点。请确认 Base URL 应填到 /v1 截至（如 https://你的域名/v1），不要带 /chat/completions；自托管网关需开启 /v1 路由');
+    }
+  }catch(e){
+    lines.push('网络失败：'+e.message+'（可能是跨域 / DNS / 代理问题）');
+  }
+  $('apiPullHint').innerHTML='<pre style="white-space:pre-wrap;margin:8px 0;padding:8px;background:#fff7e6;border-radius:6px;font-size:12px;">'+esc(lines.join('\n'))+'</pre>';
+  toast('测试完成');
+}
+function apiModelGuessOrEmpty(){const sel=$('apiModel');return (sel&&sel.value)||'gpt-3.5-turbo';}
+async function pullModels(){
+  const url=$('apiUrl').value.trim(),key=$('apiKey').value.trim();
+  if(!url||!key){toast('请先填写地址和 Key');return;}
+  $('apiPullHint').textContent='拉取中…';
+  const base=url.replace(/\/+$/,'');
+  const fmt=detectApiFormat(url);
+  let ids=[];
+  try{
+    if(fmt==='gemini'){
+      /* Gemini: GET {base}/v1beta/models?key=KEY
+         自动补 /v1beta；返回 {models:[{name:'models/xxx', ...}]}，去掉前缀 */
+      let u=base;
+      if(!/\/v1(beta)?(\/|$)/.test(u))u=base+'/v1beta';
+      const sep=u.indexOf('?')>=0?'&':'?';
+      const r=await fetch(u.replace(/\/+$/,'')+'/models'+sep+'key='+encodeURIComponent(key));
+      if(r.ok){const d=await r.json();ids=(d.models||[]).map(m=>m.name&&m.name.replace(/^models\//,'')).filter(Boolean);}
+    }else if(fmt==='anthropic'){
+      /* Anthropic 官方无列出可用模型的 endpoint，把 select 转成可手填的 input 让用户填 ID */
+      $('apiModel').dataset.manual='1';
+      $('apiModel').innerHTML='<option value="">— 请手动填写模型 —</option>';
+      $('apiPullHint').textContent='Anthropic 原生 API 不支持自动拉取模型，请点击下方「填写模型」按钮输入模型 ID（如 claude-3-5-sonnet-20241022）';
+      toast('Anthropic：请手动填写');
+      return;
+    }else{
+      /* OpenAI 兼容：尝试 /models、/v1/models 两个路径 */
+      $('apiModel').dataset.manual='';
+      for(const p of ['/models','/v1/models']){
+        try{
+          const r=await fetch(base+p,{headers:{'Authorization':'Bearer '+key}});
+          if(r.ok){const d=await r.json();ids=(d.data||[]).map(m=>m.id).filter(Boolean);if(ids.length)break;}
+        }catch(e){}
+      }
+    }
+  }catch(e){}
+  if(!ids.length){
+    /* 拉取失败时再发一次原始请求捕获错误，给出 HTML/JSON 诊断 */
+    let hint='';
+    try{
+      const probeHeaders={'Content-Type':'application/json','Authorization':'Bearer '+key};
+      const probeR=await fetch(base+(fmt==='gemini'?'/models':'/v1/models'),{headers:probeHeaders});
+      const t=await probeR.text();
+      if(isHtmlBody(t)){
+        const diag=await describeHtmlError(t);
+        const guesses=diag.guesses.length?'\n  排查：'+diag.guesses.join('\n  排查：'):'';
+        hint='\n\n服务器返回了 HTML：'+diag.summary+guesses;
+      }else if(t.trim().startsWith('{')){
+        try{const j=JSON.parse(t);const e=j.error||j.message;if(e)hint='\n\n服务器错误：'+(typeof e==='string'?e:(e.message||JSON.stringify(e)));}catch(e){}
+      }
+    }catch(e){}
+    $('apiPullHint').innerHTML='未获取到模型（'+apiFormatLabel(fmt)+'），请检查地址/Key。'+esc(hint||'也可点击「🔧 测试连接」获取详细诊断。');
+    toast('拉取失败');return;
+  }
+  $('apiModel').innerHTML=ids.map(id=>'<option value="'+esc(id)+'">'+esc(id)+'</option>').join('');
+  $('apiPullHint').textContent='已获取 '+ids.length+' 个模型（'+apiFormatLabel(fmt)+'）';
+  toast('已拉取模型');
+}
+function saveApi(){
+  let name=$('apiName').value.trim(),url=$('apiUrl').value.trim(),key=$('apiKey').value.trim(),model=$('apiModel').value;
+  if(!name||!url||!key){toast('名称/地址/Key 必填');return;}
+  /* Anthropic 等不支持拉取模型的协议：弹输入框让用户手填模型 ID */
+  if(!model&&$('apiModel').dataset.manual==='1'){
+    const m=(prompt('请输入模型 ID（如 claude-3-5-sonnet-20241022）')||'').trim();
+    if(!m){toast('已取消');return;}
+    model=m;
+    /* 同步到 select，让用户后续能看见 */
+    const opt=document.createElement('option');opt.value=m;opt.textContent=m;opt.selected=true;
+    $('apiModel').appendChild(opt);
+  }
+  if(!model){toast('请先拉取并选择模型');return;}
+  state.apis.push({id:uid(),name,url,key,model});
+  if(!state.activeApi)state.activeApi=state.apis[state.apis.length-1].id;
+  saveAll();$('apiForm').style.display='none';renderApiList();
+  toast('已保存 API（'+apiFormatLabel(detectApiFormat(url))+'）');
+}
+function setDefaultApi(id){state.activeApi=id;saveAll();renderApiList();toast('已设为默认聊天API');}
+function deleteApi(id){
+  state.apis=state.apis.filter(a=>a.id!==id);
+  if(state.activeApi===id)state.activeApi=state.apis[0]?state.apis[0].id:'';
+  saveAll();renderApiList();
+}
+
+/* ============ 世界书 ============ */
+let editingWbId=null;
+function renderWbList(){
+  const box=$('wbList');
+  if(!state.worldbooks.length){box.innerHTML='<div class="empty">还没有世界书。<br>点击右上角「新建」添加守则。</div>';return;}
+  const groups={};
+  state.worldbooks.forEach(wb=>{const g=wb.group||'未分组';(groups[g]=groups[g]||[]).push(wb);});
+  let html='';
+  Object.keys(groups).forEach(g=>{
+    html+='<div class="wb-group-title">'+esc(g)+'</div>';
+    groups[g].forEach(wb=>{
+      const scopeTag=wb.scope==='global'
+        ? '<span class="badge">全局默认</span>'
+        : '<span class="badge gray">局部</span>';
+      const toggleBtn=wb.scope==='global'
+        ? '<button class="btn btn-ghost btn-sm" data-action="wb-toggle" data-id="'+wb.id+'">'+(wb.enabled===false?'已停用':'已生效')+'</button>'
+        : '';
+      html+=`<div class="wb-item">
+        <div class="wb-top"><span class="wb-name">${esc(wb.name)}</span>${scopeTag}</div>
+        <div class="wb-content">${esc(wb.content||'（无内容）')}</div>
+        <div class="wb-actions">${toggleBtn}<button class="btn btn-ghost btn-sm" data-action="wb-edit" data-id="${wb.id}">编辑</button><button class="btn btn-ghost btn-sm" data-action="wb-delete" data-id="${wb.id}">删除</button></div>
+      </div>`;
+    });
+  });
+  box.innerHTML=html;
+}
+function resetWbForm(){$('wbName').value='';$('wbGroup').value='';$('wbScope').value='global';$('wbContent').value='';editingWbId=null;const b=$('wbSaveBtn');if(b)b.textContent='保存';}
+function editWb(id){
+  const wb=state.worldbooks.find(w=>w.id===id);if(!wb)return;
+  editingWbId=id;
+  $('wbName').value=wb.name||'';$('wbGroup').value=wb.group||'';$('wbScope').value=wb.scope||'global';$('wbContent').value=wb.content||'';
+  const b=$('wbSaveBtn');if(b)b.textContent='更新';
+  $('wbForm').style.display='block';
+}
+function saveWb(){
+  const name=$('wbName').value.trim(),group=$('wbGroup').value.trim(),scope=$('wbScope').value,content=$('wbContent').value.trim();
+  if(!name){toast('请填写名称');return;}
+  if(editingWbId){
+    const wb=state.worldbooks.find(w=>w.id===editingWbId);
+    if(wb){wb.name=name;wb.group=group;wb.scope=scope;wb.content=content;}
+    saveAll();$('wbForm').style.display='none';resetWbForm();renderWbList();toast('已更新世界书');
+  }else{
+    state.worldbooks.push({id:uid(),name,group,scope,content,enabled:true});
+    saveAll();$('wbForm').style.display='none';resetWbForm();renderWbList();toast('已保存世界书');
+  }
+}
+function deleteWb(id){
+  state.worldbooks=state.worldbooks.filter(w=>w.id!==id);
+  // 同步从所有人设解绑
+  state.personas.forEach(p=>{if(p.worldBooks)p.worldBooks=p.worldBooks.filter(x=>x!==id);});
+  saveAll();renderWbList();
+}
+function toggleWb(id){
+  const wb=state.worldbooks.find(w=>w.id===id);if(!wb)return;
+  wb.enabled=!(wb.enabled!==false);saveAll();renderWbList();
+}
+
+/* 计算某角色生效的世界书正文 */
+function activeWorldContent(persona){
+  const parts=[];
+  state.worldbooks.forEach(wb=>{
+    const isGlobal=wb.scope==='global'&&wb.enabled!==false;
+    const isLocal=wb.scope==='local'&&persona&&persona.worldBooks&&persona.worldBooks.includes(wb.id);
+    if((isGlobal||isLocal)&&wb.content&&wb.content.trim())parts.push('【'+wb.name+'】\n'+wb.content.trim());
+  });
+  return parts.join('\n\n');
+}
+
+/* ============ 微信：列表 ============ */
+const wx={view:'list',curPersonaId:null,typing:false,plusOpen:false,offlineTyping:false,editingId:null,editId:null,editBox:null,curPlayerId:null,quoting:null,pendingCmds:[]};
+const WX_SCREENS=['wxListScreen','wxEditScreen','wxChatScreen','wxOfflineScreen','wxPlayerEditScreen','wxPlayerSelectScreen','wxContactsScreen','wxMeScreen','wxContactDetailScreen'];
+function hideAllWx(){WX_SCREENS.forEach(id=>{const el=$(id);if(el)el.style.display='none';});closeTransferDetail();closeEditMsg();}
+function showWxView(v){
+  wx.view=v;
+  hideAllWx();
+  $('wxTabBar').style.display='none';
+  const map={edit:'wxEditScreen',chat:'wxChatScreen',offline:'wxOfflineScreen',playerEdit:'wxPlayerEditScreen',playerSelect:'wxPlayerSelectScreen',contact:'wxContactDetailScreen'};
+  if(map[v])$(map[v]).style.display='flex';
+}
+function showWxTab(tab){
+  wx.tab=tab;wx.view='tab';
+  hideAllWx();
+  $('wxTabBar').style.display='flex';
+  const map={chat:'wxListScreen',contacts:'wxContactsScreen',me:'wxMeScreen'};
+  if(map[tab])$(map[tab]).style.display='flex';
+  document.querySelectorAll('.wx-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  if(tab==='chat')renderChatList();
+  else if(tab==='contacts')renderContacts();
+  else renderMe();
+}
+/* 聊天：会话列表（角色 × 玩家身份 各一条） */
+function renderChatList(){
+  const box=$('wxList');
+  const convos=[];
+  state.personas.forEach(p=>{
+    p.threads=p.threads||{};
+    Object.keys(p.threads).forEach(k=>{
+      const msgs=p.threads[k];
+      if(msgs&&msgs.length)convos.push({p,k,msgs});
+    });
+  });
+  if(!convos.length){
+    box.innerHTML='<div class="empty">还没有对话。<br>去「通讯录」选择一个角色，再挑选你的玩家身份开始聊天。</div>';
+    return;
+  }
+  convos.sort((a,b)=>String(b.msgs[b.msgs.length-1].time||'').localeCompare(String(a.msgs[a.msgs.length-1].time||'')));
+  box.innerHTML=convos.map(c=>{
+    const pl=getPlayerById(c.k);const plName=pl?pl.name:'我';
+    const last=c.msgs.filter(m=>m.type!=='command').slice(-1)[0]||c.msgs[c.msgs.length-1];
+    let prev='';if(last){if(last.type==='voice')prev='[语音]';else if(last.type==='sticker')prev='[表情包]';else if(last.type==='photo')prev='[照片]';else if(last.type==='command')prev='[指令]';else prev=last.content;}
+    const color=avatarColor(c.p.id);
+    const remark=c.p.remark?' <span style="color:var(--muted);font-size:12px;font-weight:400">('+esc(c.p.remark)+')</span>':'';
+    return `<div class="wx-item" data-action="wx-open-convo" data-pid="${c.p.id}" data-k="${esc(c.k)}">
+      <div class="avatar" style="background:${color}">${esc((c.p.name||'?').slice(0,1))}</div>
+      <div class="wx-main">
+        <div class="wx-name">${esc(c.p.name||'未命名')}${remark} <span class="conv-player">（${esc(plName)}）</span></div>
+        <div class="wx-preview">${esc(prev)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+/* 通讯录：角色列表（人设互通） */
+function renderContacts(){
+  const box=$('wxContacts');
+  if(!state.personas.length){
+    box.innerHTML='<div class="empty">通讯录还是空的。<br>点右上角「+」创建角色人设。</div>';
+    return;
+  }
+  box.innerHTML=state.personas.map(p=>{
+    const color=avatarColor(p.id);
+    const convCount=Object.values(p.threads||{}).filter(a=>a&&a.length).length;
+    return `<div class="wx-item" data-action="wx-open-contact" data-id="${p.id}">
+      <div class="avatar" style="background:${color}">${esc((p.name||'?').slice(0,1))}</div>
+      <div class="wx-main">
+        <div class="wx-name">${esc(p.name||'未命名')}${p.remark?' <span style="color:var(--muted);font-size:12px;font-weight:400">('+esc(p.remark)+')</span>':''}</div>
+        <div class="wx-preview">${esc((p.characterSetting||'（未填写人设）').slice(0,40))}${(p.characterSetting||'').length>40?'…':''}${convCount?(' · '+convCount+' 个对话'):''}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+/* 我：玩家人设列表 */
+function renderMe(){
+  const box=$('wxMeList');
+  const defaultEntry=`<div class="wx-item player-item default-player">
+      <div class="avatar" style="background:${avatarColor(DEFAULT_PLAYER.id)}">我</div>
+      <div class="wx-main">
+        <div class="wx-name">我 <span class="def-badge">默认</span></div>
+        <div class="wx-preview">默认玩家身份（未另行设置时使用）</div>
+      </div>
+    </div>`;
+  const customHtml=state.playerPersonas.length
+    ?state.playerPersonas.map(pl=>{
+        const color=avatarColor(pl.id);
+        return `<div class="wx-item player-item">
+          <div class="avatar" style="background:${color}">${esc((pl.name||'?').slice(0,1))}</div>
+          <div class="wx-main">
+            <div class="wx-name">${esc(pl.name||'未命名')}</div>
+            <div class="wx-preview">${esc((pl.characterSetting||'（未填写人设）').slice(0,30))}${(pl.characterSetting||'').length>30?'…':''}</div>
+          </div>
+          <div class="wx-edit" data-action="wx-edit-player" data-id="${pl.id}">编辑</div>
+        </div>`;
+      }).join('')
+    :'<div class="player-empty">还没有自定义玩家人设。点右上角「+」添加你（玩家）自己的身份设定。</div>';
+  box.innerHTML=`<div class="sec-title player-sec-title">我的人设（玩家）</div>`
+    + `<div class="player-list">${defaultEntry}${customHtml}</div>`;
+}
+/* 角色详情：人设 + 选玩家身份开/续对话 */
+function renderContactDetail(id){
+  const p=state.personas.find(x=>x.id===id);if(!p)return;
+  wx.curPersonaId=id;
+  $('contactTitle').textContent=p.name||'角色';
+  const all=[DEFAULT_PLAYER, ...state.playerPersonas];
+  const playersHtml=all.map(pl=>{
+    const color=avatarColor(pl.id);
+    const convo=(p.threads&&p.threads[pl.id]&&p.threads[pl.id].length)?p.threads[pl.id]:null;
+    const lastAll=convo?convo.filter(m=>m.type!=='command'):[];
+    const last=lastAll.length?lastAll[lastAll.length-1]:null;
+    let prev='（还没有对话）';
+    if(last){if(last.type==='voice')prev='[语音]';else if(last.type==='sticker')prev='[表情包]';else if(last.type==='photo')prev='[照片]';else prev=last.content;}
+    const defTag=pl.isDefault?' <span class="def-badge">默认</span>':'';
+    return `<div class="conv-start" data-action="wx-start-convo" data-pid="${p.id}" data-k="${esc(pl.id)}">
+      <div class="avatar sm" style="background:${color}">${esc((pl.name||'?').slice(0,1))}</div>
+      <div class="wx-main">
+        <div class="wx-name">${esc(pl.name||'未命名')}${defTag}</div>
+        <div class="wx-preview">${esc(prev)}</div>
+      </div>
+    </div>`;
+  }).join('');
+  const sett=(p.characterSetting||'').trim();
+  $('wxContactDetail').innerHTML=
+    `<div class="contact-card">
+      <div class="avatar lg" style="background:${avatarColor(p.id)}">${esc((p.name||'?').slice(0,1))}</div>
+      <div class="contact-name">${esc(p.name||'未命名')}${p.remark?' <span style="color:var(--muted);font-size:13px;font-weight:400">('+esc(p.remark)+')</span>':''}</div>
+      <div class="contact-setting">${sett?esc(sett):'<span style="color:var(--muted)">（未填写角色设定）</span>'}</div>
+    </div>
+    <div class="sec-title">以哪个玩家身份对话（点击即开 / 继续该对话）</div>
+    <div class="conv-start-list">${playersHtml}</div>`;
+  showWxView('contact');
+}
+
+/* ============ 微信：人设编辑 ============ */
+function openPersonaEditor(id){
+  showWxView('edit');
+  const editing=!!id;
+  $('personaTitle').textContent=editing?'编辑人设':'新建人设';
+  $('personaDelete').style.display=editing?'inline-block':'none';
+  const p=editing?state.personas.find(x=>x.id===id):null;
+  wx.curPersonaId=id;
+  $('pName').value=p?p.name:'';
+  $('pRemark').value=p?p.remark:'';
+  $('pSetting').value=p?p.characterSetting:'';
+  renderBindList(p);
+}
+function renderBindList(p){
+  const box=$('wbBindList');
+  if(!state.worldbooks.length){box.innerHTML='<div class="persona-edit-empty">还没有世界书，去「世界书」应用新建。</div>';return;}
+  const checked=p&&p.worldBooks?p.worldBooks:[];
+  box.innerHTML=state.worldbooks.map(wb=>{
+    if(wb.scope==='global'){
+      const on=wb.enabled!==false;
+      return `<div class="bind-item global">
+        <input type="checkbox" ${on?'checked':''} disabled />
+        <div class="bi-info"><div class="bi-name">${esc(wb.name)}</div><div class="bi-desc">全局默认${on?'·已自动生效':'·已停用'}</div></div>
+      </div>`;
+    }
+    const on=checked.includes(wb.id);
+    return `<div class="bind-item">
+      <input type="checkbox" data-bind="${wb.id}" ${on?'checked':''} />
+      <div class="bi-info"><div class="bi-name">${esc(wb.name)}</div><div class="bi-desc">${esc((wb.group||'未分组')+' · 局部')}</div></div>
+    </div>`;
+  }).join('');
+}
+function savePersona(){
+  const name=$('pName').value.trim(),remark=$('pRemark').value.trim(),setting=$('pSetting').value;
+  if(!name){toast('请填写姓名');return;}
+  const binds=[...document.querySelectorAll('#wbBindList input[data-bind]:checked')].map(i=>i.dataset.bind);
+  if(wx.curPersonaId){
+    const p=state.personas.find(x=>x.id===wx.curPersonaId);
+    p.name=name;p.remark=remark;p.characterSetting=setting;p.worldBooks=binds;
+  }else{
+    state.personas.push({id:uid(),name,remark,characterSetting:setting,worldBooks:binds,threads:{},memoryCheckpoints:[],chats:[]});
+  }
+  saveAll();showWxTab('contacts');toast('已保存人设');
+}
+function deletePersona(id){
+  state.personas=state.personas.filter(p=>p.id!==id);
+  saveAll();showWxTab('contacts');toast('已删除人设');
+}
+
+/* ============ 微信：聊天 ============ */
+function curPersona(){return state.personas.find(p=>p.id===wx.curPersonaId);}
+function curPlayer(p){const r=getPlayerById(p&&p.playerId);return r||DEFAULT_PLAYER;}
+function activePlayerLabel(p){
+  const pl=curPlayer(p);
+  if(pl&&pl.name)return {text:(pl.name||'?').slice(0,1),fullName:pl.name,color:avatarColor(pl.id)};
+  return {text:'我',fullName:'（未设置）',color:avatarColor('me')};
+}
+function refreshChatPlayerAvatar(){
+  const p=curPersona();if(!p)return;
+  const a=activePlayerLabel(p);
+  const title=$('chatTitle');if(title)title.title=p.name+(a.fullName?' · 我是 '+a.fullName:'');
+}
+function openChat(id){
+  wx.curPersonaId=id;showWxView('chat');
+  const p=curPersona();$('chatTitle').textContent=p?p.name:'对话';
+  wx.plusOpen=false;$('plusPanel').classList.remove('open');$('plusBody').innerHTML='';
+  refreshChatPlayerAvatar();
+  renderChat();scrollChat();
+}
+function showMoodPop(mode){
+  const p=curPersona();if(!p)return;
+  const av=$('moodAvatar'),nm=$('moodName');
+  if(av){av.textContent=(p.name||'?').slice(0,1);av.style.background=avatarColor(p.id);}
+  if(nm)nm.textContent=p.name||'角色';
+  /* 微信聊天与线下剧情各自独立存储状态卡，互不覆盖 */
+  const m=(mode==='offline'?p.moodOffline:p.moodWx)||{};
+  const empty=$('moodEmpty');
+  const setv=(id,v)=>{const e=$(id);if(e)e.textContent=(v&&v.trim())?v.trim():'—';};
+  if(m&&(m.mood||m.status||m.inner)){
+    if(empty)empty.style.display='none';
+    setv('moodMood',m.mood);setv('moodStatus',m.status);setv('moodInner',m.inner);
+    const t=$('moodTime');if(t)t.textContent='生成于 '+(m.time||'');
+  }else{
+    if(empty)empty.style.display='block';
+    setv('moodMood','');setv('moodStatus','');setv('moodInner','');
+    const t=$('moodTime');if(t)t.textContent='';
+  }
+  const mask=$('moodMask');
+  if(mask&&!mask._bound){mask._bound=true;mask.addEventListener('click',ev=>{if(ev.target===mask)hideMoodPop();});}
+  if(mask)mask.style.display='flex';
+  const pop=$('moodPop');if(pop)pop.style.display='block';
+}
+function hideMoodPop(){const mask=$('moodMask');if(mask)mask.style.display='none';const pop=$('moodPop');if(pop)pop.style.display='none';}
+function openPlayerEditor(id){
+  showWxView('playerEdit');
+  const editing=!!id;
+  $('playerTitle').textContent=editing?'编辑玩家人设':'新建玩家人设';
+  $('playerDelete').style.display=editing?'inline-block':'none';
+  wx.curPlayerId=id;
+  const pl=editing?state.playerPersonas.find(x=>x.id===id):null;
+  $('plName').value=pl?pl.name:'';
+  $('plSetting').value=pl?pl.characterSetting:'';
+}
+function savePlayer(){
+  const name=$('plName').value.trim();
+  const setting=$('plSetting').value;
+  if(!name){toast('请填写姓名');return;}
+  if(wx.curPlayerId){
+    const pl=state.playerPersonas.find(x=>x.id===wx.curPlayerId);
+    pl.name=name;pl.characterSetting=setting;
+  }else{
+    state.playerPersonas.push({id:uid(),name,characterSetting:setting});
+  }
+  saveAll();showWxTab('me');toast('已保存玩家人设');
+}
+function deletePlayer(){
+  if(!wx.curPlayerId)return;
+  state.playerPersonas=state.playerPersonas.filter(pl=>pl.id!==wx.curPlayerId);
+  // 清除所有引用了该玩家的人设
+  state.personas.forEach(p=>{if(p.playerId===wx.curPlayerId)p.playerId=null;});
+  saveAll();showWxTab('me');toast('已删除玩家人设');
+}
+function openPlayerSelect(){
+  showWxView('playerSelect');renderPlayerSelectList();
+}
+function renderPlayerSelectList(){
+  const box=$('playerSelectList');
+  const p=curPersona();
+  const all=[DEFAULT_PLAYER, ...state.playerPersonas];
+  box.innerHTML=all.map(pl=>{
+    const color=avatarColor(pl.id);
+    const active=isActivePlayer(p,pl.id);
+    const defTag=pl.isDefault?' <span class="def-badge">默认</span>':'';
+    const preview=(pl.characterSetting&&pl.characterSetting.trim())?pl.characterSetting.slice(0,60):'（默认玩家身份）';
+    return `<div class="wx-item player-select-item ${active?'active':''}" data-action="wx-set-player" data-id="${pl.id}">
+      <div class="avatar" style="background:${color}">${esc((pl.name||'?').slice(0,1))}</div>
+      <div class="wx-main">
+        <div class="wx-name">${esc(pl.name||'未命名')}${defTag}${active?' <span style="color:var(--accent);font-size:12px;font-weight:500">（当前）</span>':''}</div>
+        <div class="wx-preview">${esc(preview)}${(pl.characterSetting||'').length>60?'…':''}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+/* ============ 记忆库 ============ */
+const mem={curPersonaId:null,editing:null};/* editing = {cpid:'xxx', isNew:bool, draft:''} */
+function memCur(){return state.personas.find(p=>p.id===mem.curPersonaId);}
+function memEnsureCheckpoints(p){p.memoryCheckpoints=p.memoryCheckpoints||[];return p.memoryCheckpoints;}
+function memFullTime(){
+  const d=new Date();
+  const pad=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+}
+function memShowView(name){
+  document.querySelectorAll('.mem-view').forEach(v=>v.style.display='none');
+  $('mem'+name+'View').style.display='flex';
+}
+function renderMemoryRoleView(){
+  memShowView('Role');
+  const box=$('memRoleList');
+  if(!state.personas.length){
+    box.innerHTML='<div class="empty">还没有任何角色。<br>去「微信」→「通讯录」先创建一个角色。</div>';
+    return;
+  }
+  box.innerHTML=state.personas.map(p=>{
+    const color=avatarColor(p.id);
+    const cps=memEnsureCheckpoints(p);
+    const msgsCount=allCharacterMessages(p).length;
+    const lastCp=cps.length?cps[cps.length-1]:null;
+    const lastCpLabel=lastCp?(' · 已总结至 '+esc(lastCp.time.slice(5,16))):'';
+    const badge=cps.length?('<span class="mem-badge">'+cps.length+' 条</span>'):'';
+    return `<div class="wx-item" data-action="mem-open" data-pid="${p.id}">
+      <div class="avatar" style="background:${color}">${esc((p.name||'?').slice(0,1))}</div>
+      <div class="wx-main">
+        <div class="wx-name">${esc(p.name||'未命名')}${badge}${p.remark?' <span style="color:var(--muted);font-size:12px;font-weight:400">('+esc(p.remark)+')</span>':''}</div>
+        <div class="wx-preview">${msgsCount?'累计 '+msgsCount+' 条对话':'暂无对话'}${lastCpLabel}</div>
+      </div>
+      <div class="wx-edit">查看</div>
+    </div>`;
+  }).join('');
+}
+function renderMemoryDetail(pid){
+  mem.curPersonaId=pid;
+  /* 进入时只在"换了角色"才清空编辑状态 — 保留原 expand(editing) 状态的代码已废弃 */
+  const prevP=mem._lastPid;
+  if(prevP!==pid){mem.editing=null;}
+  mem._lastPid=pid;
+  const p=memCur();if(!p){renderMemoryRoleView();return;}
+  memShowView('Detail');
+  $('memDetailTitle').textContent=p.name||'角色';
+  const cps=memEnsureCheckpoints(p);
+  const items=allCharacterMessages(p);
+  const lastCp=cps.length?cps[cps.length-1]:null;
+  const totalMsgs=items.length;
+  const coveredMsgs=lastCp?items.filter(x=>x.m.id<=lastCp.afterLastId).length:0;
+  const newMsgs=totalMsgs-coveredMsgs;
+  $('memSummaryMeta').innerHTML=
+    '<div class="mem-meta-row">共 <b>'+totalMsgs+'</b> 条对话，已总结 <b>'+coveredMsgs+'</b> 条，剩余 <b>'+newMsgs+'</b> 条待总结</div>'
+    +(lastCp?'<div class="mem-meta-row">最近总结：'+esc(lastCp.time)+'（从「'+esc(lastCp.time)+'」之后开始的对话将进入下次总结）</div>':'<div class="mem-meta-row">从未总结过，点右上角「立即总结」创建第一条记忆总结。</div>');
+  const btn=$('memSummarizeBtn');
+  const nothingToSum=!totalMsgs||newMsgs===0;
+  btn.disabled=nothingToSum;
+  btn.style.opacity=nothingToSum?'0.45':'1';
+  btn.textContent=nothingToSum?(totalMsgs?'已全部总结':'暂无对话'):'立即总结';
+  const list=$('memCheckpointList');
+  $('memEmpty').style.display=cps.length?'none':'block';
+  if(!cps.length){list.innerHTML='';return;}
+  list.innerHTML=cps.map((cp,i)=>{
+    const isEditing=mem.editing&&mem.editing.cpid===cp.id;
+    const full=cp.summary||'';
+    const preview=full.length>80?(full.slice(0,80)+'…'):full;
+    let bodyHtml='';
+    if(isEditing){
+      bodyHtml='<div class="mem-cp-edit"><textarea class="mem-cp-textarea" data-cpid="'+cp.id+'">'+esc(cp.summary||'')+'</textarea></div>';
+    }else{
+      bodyHtml=(full?'<div class="mem-cp-full">'+esc(full).replace(/\n/g,'<br>')+'</div>':'<div class="mem-cp-empty" style="color:var(--muted);font-size:12px;">（这条总结内容为空）</div>');
+    }
+    const actions=isEditing?
+      '<button class="btn btn-primary btn-sm" data-action="mem-save-edit" data-cpid="'+cp.id+'">保存</button>'+
+      '<button class="btn btn-ghost btn-sm" data-action="mem-cancel-edit" data-cpid="'+cp.id+'">取消</button>'
+      :
+      '<button class="btn btn-ghost btn-sm" data-action="mem-edit-cp" data-cpid="'+cp.id+'">编辑</button>'+
+      '<button class="btn btn-ghost btn-sm" data-action="mem-toggle-cp" data-cpid="'+cp.id+'">'+(full.length>80?('显示 '+(full.length>200?'前 80 字':'更多')):'折叠')+'</button>'+
+      '<button class="btn btn-danger btn-sm" data-action="mem-delete" data-cpid="'+cp.id+'">删除</button>';
+    const collapsed=!isEditing&&mem.collapsed&&mem.collapsed[cp.id];
+    const previewHtml=collapsed?
+      ('<div class="mem-cp-preview">'+esc(preview)+'</div>')
+      :'';
+    return `<div class="mem-cp-card ${isEditing?'editing':''}" data-cpid="${cp.id}">
+      <div class="mem-cp-head">
+        <span class="mem-cp-idx">#${i+1}</span>
+        <span class="mem-cp-time">${esc(cp.time)}</span>
+        <span class="mem-cp-stat">${cp.totalWx} 微信 / ${cp.totalOffline} 线下</span>
+      </div>
+      <div class="mem-cp-body">${collapsed?previewHtml:bodyHtml}</div>
+      <div class="mem-cp-actions">${actions}</div>
+    </div>`;
+  }).join('');
+}
+async function doSummarizeMemory(){
+  const p=memCur();if(!p)return;
+  const api=state.apis.find(a=>a.id===state.activeApi);
+  if(!api){toast('请先在「设置」配置并设为默认聊天API');return;}
+  if(!api.model){toast('默认API未选择模型');return;}
+  const items=allCharacterMessages(p);
+  const cps=memEnsureCheckpoints(p);
+  const lastCp=cps.length?cps[cps.length-1]:null;
+  const toSummarize=lastCp?items.filter(x=>x.m.id>lastCp.afterLastId):items;
+  if(!toSummarize.length){toast('没有新对话需要总结');return;}
+  if(!confirm('将把「'+(p.name||'角色')+'」的 '+toSummarize.length+' 条未总结对话发送给默认API生成记忆总结，继续？'))return;
+  const btn=$('memSummarizeBtn');
+  const restoreBtn=()=>{btn.disabled=false;btn.style.opacity='1';btn.textContent='立即总结';};
+  btn.disabled=true;btn.style.opacity='0.6';btn.textContent='总结中…';
+  /* 把消息序列化成"对话记录"文本 */
+  const transcript=toSummarize.map(({m,name,ch})=>{
+    const tag=ch==='offline'?'[线下剧情]':'[微信]';
+    const who=m.role==='me'?('玩家「'+(name||'我')+'」'):(p.name||'角色');
+    let text='';
+    if(m.type==='text')text=m.content||'';
+    else if(m.type==='voice')text='[语音] '+(m.voiceText||'');
+    else if(m.type==='photo')text='[照片] '+(m.title?('「'+(m.title||'')+'」 '):'')+(m.content||'');
+    else if(m.type==='transfer'){
+      const toChar=(m.transferDir||'toChar')==='toChar';
+      const st=m.status==='collected'?'（已收款）':m.status==='returned'?'（已退还）':'';
+      text='['+(toChar?'我向你转账':'你给我转账')+' ¥'+(Number(m.amount)||0).toFixed(2)+(m.note?('，'+m.note):'')+']'+st;
+    }else text='[表情包]';
+    return tag+' '+(m.time||'')+' '+who+': '+text;
+  }).join('\n');
+  const sys='你是记忆整理助手。请基于下方与「'+(p.name||'角色')+'」的全部对话记录（含微信聊天和线下剧情，跨玩家身份），生成一份结构化记忆总结，用于该角色后续对话时无需重读全部历史即可延续记忆。\n\n'
+    +'要求：\n'
+    +'1. 用条目化中文（每条用「•」开头），覆盖：核心关系变化、重要事件、情感转折、玩家透露的个人信息、未完成的事项或伏笔、角色人设相关的关键互动。\n'
+    +'2. 保留关键事实细节（人名/地点/日期/数字/承诺/约定），但压缩冗余闲聊。\n'
+    +'3. 总字数控制在 800 字以内。\n'
+    +'4. 用第三人称客观记录事实，不要用"我"或"你"指代角色或玩家。\n'
+    +'5. 直接输出总结内容，不要加"以下是总结"之类的开头语。';
+  try{
+    const text=await callChat(api,[
+      {role:'system',content:sys},
+      {role:'user',content:'对话记录：\n'+transcript}
+    ],{temperature:0.4,maxTokens:1200});
+    const summary=(text||'').trim();
+    if(!summary||summary==='（空回复）'){toast('API 返回空，未生成总结');restoreBtn();return;}
+    const lastMsg=toSummarize[toSummarize.length-1].m;
+    cps.push({id:uid(),time:memFullTime(),summary,afterLastId:lastMsg.id,totalWx:toSummarize.filter(x=>x.ch==='wx').length,totalOffline:toSummarize.filter(x=>x.ch==='offline').length});
+    saveAll();
+    toast('已生成第 '+cps.length+' 条记忆总结');
+  }catch(e){
+    toast('总结失败：'+(e.message||e));
+  }finally{
+    restoreBtn();
+    renderMemoryDetail(p.id);
+  }
+}
+function deleteMemoryCheckpoint(cpid){
+  const p=memCur();if(!p)return;
+  if(!confirm('删除此条总结？删除后该覆盖范围内的对话将不再被压缩（下次总结会从更早位置重新压缩）。'))return;
+  p.memoryCheckpoints=p.memoryCheckpoints.filter(cp=>cp.id!==cpid);
+  if(mem.editing&&mem.editing.cpid===cpid)mem.editing=null;
+  saveAll();
+  renderMemoryDetail(p.id);
+}
+/* 进入"编辑状态"：把卡片 body 替换成 textarea（不重渲整个列表 — 直接局部替换，避免光标/滚动丢失） */
+function startEditMemoryCheckpoint(cpid){
+  mem.editing={cpid};
+  const card=document.querySelector('.mem-cp-card[data-cpid="'+cpid+'"]');
+  if(!card)return;
+  const p=memCur();if(!p)return;
+  const cp=memEnsureCheckpoints(p).find(x=>x.id===cpid);if(!cp)return;
+  const body=card.querySelector('.mem-cp-body');
+  body.innerHTML='<div class="mem-cp-edit"><textarea class="mem-cp-textarea" autofocus>'+esc(cp.summary||'')+'</textarea></div>';
+  /* 调整 actions */
+  const actions=card.querySelector('.mem-cp-actions');
+  actions.innerHTML=
+    '<button class="btn btn-primary btn-sm" data-action="mem-save-edit" data-cpid="'+cpid+'">保存</button>'+
+    '<button class="btn btn-ghost btn-sm" data-action="mem-cancel-edit" data-cpid="'+cpid+'">取消</button>';
+  card.classList.add('editing');
+  const ta=body.querySelector('textarea');
+  if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);const len=ta.value.length;ta.scrollTop=ta.scrollHeight;}
+}
+function saveMemoryCheckpointEdit(cpid){
+  const p=memCur();if(!p)return;
+  const cp=memEnsureCheckpoints(p).find(x=>x.id===cpid);if(!cp)return;
+  const card=document.querySelector('.mem-cp-card[data-cpid="'+cpid+'"]');
+  const ta=card&&card.querySelector('textarea.mem-cp-textarea');
+  const next=ta?(ta.value||'').replace(/\r\n/g,'\n').trimEnd():(cp.summary||'');
+  if(!next.trim()){toast('总结内容不能为空');return;}
+  cp.summary=next;
+  mem.editing=null;
+  saveAll();
+  toast('已保存');
+  renderMemoryDetail(p.id);
+}
+function cancelMemoryCheckpointEdit(cpid){
+  mem.editing=null;
+  const p=memCur();if(!p)return;
+  renderMemoryDetail(p.id);
+}
+/* 折叠/展开：仅切换 collapsed 标志下的预览/全文，state 跨 renderMemoryDetail 保留 */
+function toggleMemoryCheckpointFold(cpid){
+  mem.collapsed=mem.collapsed||{};
+  mem.collapsed[cpid]=!mem.collapsed[cpid];
+  renderMemoryDetail(mem.curPersonaId);
+}
+/* 被引用片段的小块（渲染在玩家发出的气泡顶部） */
+function quoteHtml(m){
+  if(!m||!m.quote)return '';
+  return `<div class="bubble-quote"><span class="bq-name">${esc(m.quote.who||'角色')}</span>${esc(m.quote.content||'')}</div>`;
+}
+function setQuote(id){
+  const p=curPersona();if(!p)return;
+  const m=curThread(p).find(x=>x.id===id);if(!m)return;
+  let content='';
+  if(m.type==='text')content=m.content||'';
+  else if(m.type==='transfer')content='转账 ¥'+(Number(m.amount)||0).toFixed(2)+(m.note?('（'+m.note+'）'):'');
+  else if(m.type==='voice')content=m.voiceText?('[语音]'+m.voiceText):'[语音]';
+  else if(m.type==='photo')content='[照片]'+((m.title?('「'+m.title+'」'):'')+(m.content?('：'+m.content):''));
+  else if(m.type==='sticker')content='[表情包]';
+  else content='';
+  wx.quoting={id, who:(m.role==='me'?'我':(p.name||'角色')), content};
+  renderQuoteBar();
+}
+function clearQuote(){wx.quoting=null;const qb=$('quoteBar');if(qb){qb.style.display='none';qb.innerHTML='';}}
+function renderQuoteBar(){
+  const qb=$('quoteBar');if(!qb)return;
+  if(!wx.quoting){clearQuote();return;}
+  qb.style.display='block';
+  qb.innerHTML=`<div class="qb-inner"><div class="qb-text"><span class="qb-name">${esc(wx.quoting.who||'')}</span>${esc(wx.quoting.content||'')}</div><button class="qb-close" data-action="wx-clear-quote" aria-label="取消引用">×</button></div>`;
+}
+function renderChat(){
+  const p=curPersona();const box=$('chatScroll');if(!p){box.innerHTML='';return;}
+  const pl=activePlayerLabel(p);
+  let html='<div class="chat-day">'+nowTime().slice(0,2)+'点 · 与 '+esc(p.name)+' 的对话</div>';
+  curThread(p).forEach(m=>{
+    if(m.channel==='offline')return;
+    if(m.type==='command'){
+      /* 导演指令：灰色居中条，不计入对话记忆，视觉上与对话区分 */
+      html+=`<div class="cmd-msg" data-id="${m.id}"><span class="cmd-msg-tag">指令</span><span class="cmd-msg-text">${esc(m.content)}</span></div>`;
+      return;
+    }
+    /* 转账：放到角色判断之前，无论 toChar(玩家→角色) 还是 toPlayer(角色→玩家) 都用同一渲染分支，避免角色转账走到空白文字气泡 */
+    if(m.type==='transfer'){
+      const amt=(Number(m.amount)||0).toFixed(2);
+      const toChar=(m.transferDir||'toChar')==='toChar';
+      let statusText='等待对方收款';
+      if(m.status==='collected')statusText='已收款';
+      else if(m.status==='returned')statusText='已退还';
+      const label=toChar?'转账':'对方转账给你';
+      const collectedCls=(m.status==='collected'||m.status==='returned')?' collected':'';
+      html+=`<div class="msg ${toChar?'me':'them'}" data-id="${m.id}"><div class="m-avatar" style="background:${toChar?pl.color:avatarColor(p.id)}"${toChar?' data-action="wx-select-player" title="点击切换玩家人设"':''}>${esc(toChar?pl.text:(p.name||'?').slice(0,1))}</div>
+        <div class="transfer-card${collectedCls}" data-id="${m.id}" data-action="wx-open-transfer">
+          <div class="tc-row"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8.5 9.5h7"/></svg><span class="tc-label">${label}</span></div>
+          <div class="tc-amount">¥${amt}</div>
+          ${m.note?`<div class="tc-note">${esc(m.note)}</div>`:''}
+          <div class="tc-status"><span>${statusText}</span><span class="tc-tap">查看详情 ›</span></div>
+        </div></div>`;
+      return;
+    }
+    if(m.role==='me'){
+      const q=quoteHtml(m);
+      if(m.type==='sticker'){
+        html+=`<div class="msg me" data-id="${m.id}"><div class="m-avatar" style="background:${pl.color}" data-action="wx-select-player" title="点击切换玩家人设">${esc(pl.text)}</div><img class="sticker-img" src="${m.dataUrl}" alt="${esc(m.name||'')}"/></div>`;
+      }else if(m.type==='photo'){
+        html+=`<div class="msg me" data-id="${m.id}"><div class="m-avatar" style="background:${pl.color}" data-action="wx-select-player" title="点击切换玩家人设">${esc(pl.text)}</div>
+          <div class="photo-card">
+            <div class="photo-card-top"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>${m.title?esc(m.title):'照片'}</div>
+            <div class="photo-card-scene">${esc(m.content)}</div>
+          </div></div>`;
+      }else if(m.type==='voice'){
+        html+=`<div class="msg me" data-id="${m.id}"><div class="m-avatar" style="background:${pl.color}" data-action="wx-select-player" title="点击切换玩家人设">${esc(pl.text)}</div>
+          <div><div class="voice-bubble" data-action="voice-toggle" data-id="${m.id}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#26402f" stroke-width="1.6" stroke-linecap="round"><path d="M4 14l4-4 3 3 5-6 4 4"/></svg>
+            <span class="dur">${esc(m.duration||'0:03')}</span></div>
+          ${m.revealed?'<div class="voice-content">'+esc(m.voiceText||'')+'</div>':''}</div></div>`;
+      }else{
+        html+=`<div class="msg me" data-id="${m.id}"><div class="m-avatar" style="background:${pl.color}" data-action="wx-select-player" title="点击切换玩家人设">${esc(pl.text)}</div><div class="bubble">${q}${esc(m.content)}</div></div>`;
+      }
+    }else{
+      html+=`<div class="msg them" data-id="${m.id}"><div class="m-avatar them-avatar" style="background:${avatarColor(p.id)}" data-action="wx-show-mood" title="点击查看角色此刻的状态/心情/心声">${esc((p.name||'?').slice(0,1))}</div><div class="bubble">${esc(m.content)}</div></div>`;
+    }
+  });
+  if(wx.typing)html+='<div class="msg them"><div class="m-avatar them-avatar" style="background:'+avatarColor(p.id)+'" data-action="wx-show-mood" title="点击查看角色此刻的状态/心情/心声">'+esc((p.name||'?').slice(0,1))+'</div><div class="typing"><span></span><span></span><span></span></div></div>';
+  box.innerHTML=html;
+}
+function scrollChat(){const b=$('chatScroll');b.scrollTop=b.scrollHeight;}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-action="voice-toggle"]');
+  if(t){const p=curPersona();if(!p)return;const m=curThread(p).find(x=>x.id===t.dataset.id);if(m){m.revealed=!m.revealed;renderChat();scrollChat();}}
+});
+function wxSendInput(){
+  const inp=$('chatInput');const v=inp.value.trim();if(!v)return;
+  const p=curPersona();if(!p){toast('请先创建人设');return;}
+  const msg={id:uid(),role:'me',type:'text',content:v,time:nowTime(),channel:'wx'};
+  if(wx.quoting)msg.quote={id:wx.quoting.id,who:wx.quoting.who,content:wx.quoting.content};
+  curThread(p).push(msg);
+  inp.value='';clearQuote();saveAll();renderChat();scrollChat();
+}
+$('chatInput')&&document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')wxSendInput();});
+
+/* 长按 / 右击气泡：弹出菜单（引用对话 + 删除消息） */
+function showBubbleMenu(x,y,msgEl){
+  const m=$('bubbleMenu');const mask=$('bubbleMask');
+  m.dataset.msgId=msgEl.dataset.id;
+  m.dataset.box=(msgEl.closest('#offlineScroll'))?'offline':'chat';
+  // 编辑按钮：文字消息（玩家或角色）都可编辑，非文字（表情/照片/语音）隐藏
+  const editBtn=m.querySelector('[data-action="bm-edit"]');
+  if(editBtn){
+    const msg=findMsgInCur(m.dataset.msgId);
+    const editable=msg&&msg.type==='text';
+    editBtn.style.display=editable?'':'none';
+  }
+  m.style.display='block';mask.style.display='block';
+  // 防止超出右/下边界
+  const w=m.offsetWidth||180,h=m.offsetHeight||100;
+  const px=Math.min(Math.max(x-90,8),window.innerWidth-w-8);
+  const py=Math.min(Math.max(y+8,8),window.innerHeight-h-8);
+  m.style.left=px+'px';m.style.top=py+'px';
+}
+/* 在「当前角色」线程里按 id 找消息（微信/线下共用一条 thread，按 id 定位即可） */
+function findMsgInCur(id){
+  const p=curPersona();if(!p)return null;
+  return (curThread(p)||[]).find(m=>m.id===id)||null;
+}
+/* 打开编辑弹窗 */
+function openEditMsg(id, box){
+  hideBubbleMenu();
+  const m=findMsgInCur(id);
+  if(!m){return;}
+  if(m.type!=='text'){toast('只能编辑文字消息');return;}
+  wx.editId=id;wx.editBox=box;
+  const ta=$('editInput');ta.value=m.content||'';
+  $('editMask').style.display='flex';$('editPop').style.display='block';
+  setTimeout(()=>ta.focus(),50);
+}
+/* 保存编辑 */
+function saveEditMsg(){
+  const p=curPersona();
+  if(!p||!wx.editId){closeEditMsg();return;}
+  const m=findMsgInCur(wx.editId);
+  const box=wx.editBox;
+  if(m){m.content=($('editInput').value||'').trim();saveAll();}
+  closeEditMsg();
+  if(box==='offline'){renderOffline();scrollOffline();}
+  else{renderChat();scrollChat();}
+  toast('已保存');
+}
+/* 关闭编辑弹窗 */
+function closeEditMsg(){
+  $('editMask').style.display='none';$('editPop').style.display='none';
+  wx.editId=null;wx.editBox=null;
+}
+function hideBubbleMenu(){$('bubbleMenu').style.display='none';$('bubbleMask').style.display='none';}
+function doDeleteMsg(id, rerender, scrollFn){
+  const p=curPersona();if(!p)return;
+  const arr=curThread(p);
+  const idx=arr.findIndex(m=>m.id===id);
+  if(idx<0)return;
+  if(!confirm('删除这条消息？'))return;
+  if(wx.editingId===id)wx.editingId=null;
+  arr.splice(idx,1);
+  saveAll();rerender();if(scrollFn)scrollFn();
+  toast('已删除');
+}
+function bindBubbleMenu(scrollId, rerender, scrollFn){
+  const box=document.getElementById(scrollId);if(!box)return;
+  const sel='.msg[data-id], .cmd-msg[data-id]';
+  box.addEventListener('contextmenu',e=>{
+    const msg=e.target.closest(sel);if(!msg)return;
+    e.preventDefault();
+    showBubbleMenu(e.clientX,e.clientY,msg);
+  });
+  let timer=null,targetEl=null,startX=0,startY=0;
+  box.addEventListener('touchstart',e=>{
+    const msg=e.target.closest(sel);if(!msg)return;
+    const t=e.touches[0];startX=t.clientX;startY=t.clientY;targetEl=msg;
+    timer=setTimeout(()=>{ timer=null; if(targetEl){ showBubbleMenu(startX,startY,targetEl); targetEl=null; } }, 500);
+  },{passive:true});
+  box.addEventListener('touchmove',e=>{ if(timer){ clearTimeout(timer); timer=null; targetEl=null; } },{passive:true});
+  box.addEventListener('touchend',()=>{ if(timer){ clearTimeout(timer); timer=null; targetEl=null; } },{passive:true});
+  box.addEventListener('touchcancel',()=>{ if(timer){ clearTimeout(timer); timer=null; targetEl=null; } },{passive:true});
+}
+bindBubbleMenu('chatScroll', renderChat, scrollChat);
+bindBubbleMenu('offlineScroll', renderOffline, scrollOffline);
+
+/* 响应按钮：调用默认API生成回复 */
+function buildSystem(p,mode){
+  mode=mode||'wx';
+  let sys=(p.characterSetting&&p.characterSetting.trim())?p.characterSetting.trim():'你是一个温柔、自然的聊天伙伴，用中文交流。';
+  const pl=curPlayer(p);
+  if(pl&&pl.characterSetting&&pl.characterSetting.trim()){
+    sys+='\n\n【关于你正在与谁聊天（玩家）】\n'
+        +pl.characterSetting.trim()
+        +'\n\n请严格依据以上玩家人设理解你们之间的身份、关系和说话方式，并用符合该关系的方式与玩家对话（同时保持你自身的角色人设不变）。';
+  }
+  if(mode==='offline'){
+    sys+='\n\n【线下剧情模式｜必须严格遵守】\n'
+       +'你现在正与该角色进行"线下剧情"互动。对方（玩家）会发送剧情指令或行动描述，你要以标准第三人称小说体的视角推进剧情：\n'
+       +'1. 每次回复必须是一段连贯完整的剧情文字，不少于 1000 字（建议 1000-1500 字）。不要写短句，也不要只回几句话。\n'
+       +'2. 用小说化的细腻笔触描写：场景环境氛围、角色的动作与神态、心理活动，以及人物对话。\n'
+       +'3. 顺着玩家给出的指令/行动推进剧情，保持角色人设、记忆与线上微信聊天完全一致（两者记忆互通，即你与该玩家在微信里的事和线下剧情里的事都记得）。\n'
+       +'4. 可埋下后续互动的钩子，但不要把整个故事一次性讲完，为下一次互动留空间。\n'
+       +'5. 叙述视角（最重要，必须严格遵守）：整篇回复必须是标准第三人称小说叙事体，绝对禁止用第一人称"我"来指代该角色。\n'
+       +'   - 描写该角色时，一律用其名字或"他/她"指代。正确示范：「陈辉看了看你，给你拿了一杯水。」\n'
+       +'   - 描写玩家（对方）时，一律用第二人称"你"。\n'
+       +'   - 即使是角色说出的话，也要以第三人称呈现，如「陈辉笑着对你说："……"」，引号内的话语也尽量避免用"我"自称（可用"他"或直接省略主语）。\n'
+       +'6. 角色自身的心理活动请用中文圆括号（）明确包裹（例如：（陈辉皱了皱眉，心里有些不安）），便于以特殊样式呈现；人物对话用中文弯引号“”包裹，禁止使用「」角括号。';
+  }else{
+    sys+='\n\n【聊天风格要求｜必须严格遵守】\n'
+       +'你现在是在微信里和对方聊天，必须像一个真人在微信上打字，而不是写小说/剧本：\n'
+       +'1. 用短句回复，一次回复 3-7 句左右（视话题可略多或略少），不要堆成一大段剧情或叙述性长文。\n'
+       +'2. 口语化、自然、可分段；像朋友发微信那样随意，不要出现"场景描写""旁白""心理活动"这类小说写法。\n'
+       +'3. 一次只回应眼前这个话题，顺着对方的话聊，不要一口气推进很多剧情或自顾自展开长篇。\n'
+       +'4. 可适当用语气词、省略号、短句换行来贴近真人手感，但保持角色人设不变。\n'
+       +'5. 记忆边界（必须严格遵守·记忆互通但身份区分）：你的记忆是【跨玩家身份共享】的——你与玩家在默认「我」以及他创建的其他身份（如阿伟/小雨等）下的所有微信聊天、线下剧情都记得，因为那是【同一个玩家】用不同身份在跟你互动。但你必须严格区分：\n'
+       +'   - 你此刻正在与【当前这个身份】对话（见上方「关于你正在与谁聊天」），你的回复对象就是这个身份，请用符合该身份关系的方式回应。\n'
+       +'   - 不同身份的经历是分开的：玩家「A」做过/说过的事，只有在你正与 A 聊时才当作你俩之间的事提起；若此刻你正在与 B 聊，绝不要说"你（指B）上次如何如何"去指代 A 的经历，应表述为"我之前（和另一个你/另一个身份）……"并说清那是与不同身份的经历，绝不要把 A 做的事安到 B 头上、也不要把 A 当成 B。\n'
+       +'   - 若当前身份主动问起你在别的身份下的事，你可以自然回忆，但要明确那是"另一个你/另一个身份"的经历，不要混淆。\n'
+       +'   - 历史上下文里玩家的每条发言都标注了（玩家「身份名」），其中标注「·当前身份」的就是你此刻对话的对象；据此判断哪些记忆属于当前对话者。\n'
+       +'6. 你的记忆同时涵盖「微信聊天」和「线下剧情」两条线（历史上下文中标注了[微信]或[线下剧情]）。你和玩家在线下剧情里做过的事、聊过的话题，你在微信里也完全记得，可自然提及；反过来也一样（无论哪个身份都互通）。\n'
+       +'7. 关于转账/红包（必须严格遵守，标记不可省略）：\n'
+       +'   - 若对话里出现「等待你收款」（对方转钱给你），你必须在回复里用一个隐藏标记表明处理：决定收下写 [收转账]，决定退还写 [退转账]，暂不收则不写任何标记、正常回复即可。该标记不会显示给用户。\n'
+       +'   - 若你想主动给玩家转账或发红包，必须在回复里写一个隐藏标记（该标记不会显示给用户，系统会转成一张转账卡片）。格式严格为：[转账给玩家:金额|说明] 或 [发红包:金额|说明] 或 [红包:金额|说明]，其中「金额」必须是阿拉伯数字（如 66.6、520、1314）。例：[转账给玩家:66.6|生日快乐]、[红包:520|拿去花]。冒号可用半角「:」或全角「：」，二者皆可。标记前后不要加多余空格或换行。\n'
+       +'   - ⚠️ 关键：你只能在回复里「伴」着其他可见话术一起发转账卡，绝不能只写一两句"行吧行吧"之类的话就把转账吞掉——只要场景里要发，就必须在同一回复里显式带上上面的标记（金额数字自行决定，符合人设）。如果你忘记写标记，系统无法生成转账卡片，玩家就看不到。';
+  }
+  const wc=activeWorldContent(p);
+  if(wc)sys+='\n\n以下是你必须严格遵守的世界书守则：\n'+wc;
+  /* 记忆库：注入历史记忆总结（按时间顺序，每条都是此前对话的压缩记录）。
+     后续对话只读取"最近一次总结之后"的新消息，但此前的记忆通过这些总结延续——
+     总结条数越多，可延续的记忆也越多。新总结会自动涵盖更早的总结（无需重复保留早期总结）。 */
+  const cps=(p&&p.memoryCheckpoints)||[];
+  if(cps.length){
+    sys+='\n\n【历史记忆总结（来自记忆库·按时间从早到晚）】\n'
+       +'以下是你与玩家（含其不同身份）过去不同时点的对话总结。早期对话已被压缩记录在这里，无需再翻看任何原始聊天；'
+       +'请严格依据这些总结延续你对玩家的认知、关系与记忆：\n';
+    cps.forEach(cp=>{
+      sys+='\n• ['+cp.time+'] '+cp.summary+'\n';
+    });
+  }
+  return sys;
+}
+function splitShortReply(text){
+  if(!text||!text.trim())return ['(空回复)'];
+  const parts=text.split(/(?<=[。！？…\n])/).map(s=>s.trim()).filter(s=>s.length);
+  return parts.length>1?parts:[text.trim()];
+}
+/* 记忆只注入【当前角色绑定的玩家身份】的对话（身份隔离，不串台）
+   同一身份内，微信(wx)与线下剧情(offline)仍完全互通（按通道打标签） */
+function allCharacterMessages(p){
+  if(!p||!p.threads)return [];
+  /* 记忆互通：合并该角色【所有玩家身份】的 threads（含默认「我」），每条带身份名与 thread key，
+     供 historyMessages 按身份标注，实现「记忆共享、但区分在跟谁聊」。 */
+  const items=[];
+  Object.keys(p.threads).forEach(k=>{
+    const pl=(k===DEFAULT_PLAYER.id)?DEFAULT_PLAYER:getPlayerById(k);
+    const pname=pl?pl.name:'我';
+    (p.threads[k]||[]).forEach(m=>{
+      items.push({m, name:pname, ch:m.channel||'wx', k});
+    });
+  });
+  items.sort((a,b)=> (a.m.id<b.m.id?-1:(a.m.id>b.m.id?1:0)));
+  return items;
+}
+function historyMessages(p, mode){
+  mode=mode||'wx';
+  let items=allCharacterMessages(p);
+  /* 记忆库：若该角色已有总结，只读取【最近一次总结之后】的消息；
+     早期消息已在该总结中压缩记录、不再重复发送，节省上下文。
+     没有总结时保留旧行为（全量历史）。注意：人设/世界书/玩家人设等基础 prompt 不会被截断——截断只作用于聊天记录。 */
+  const cps=p.memoryCheckpoints||[];
+  const lastCp=cps.length?cps[cps.length-1]:null;
+  if(lastCp&&lastCp.afterLastId){
+    items=items.filter(x=>x.m.id>lastCp.afterLastId);
+  }
+  /* 仅当玩家创建了多个身份（除默认「我」外）时，才在历史里给每条玩家发言标注身份，
+     避免单身份用户的上下文被无意义标签撑长；多个身份时则用身份名区分「这记记忆属于哪个你」。 */
+  const multiIdent=(state.playerPersonas&&state.playerPersonas.length>0);
+  const curPid=threadKey(p);
+  const msgs=[];
+  items.forEach(({m,ch,name,k})=>{
+    const tag=ch==='offline'?'[线下剧情]':'[微信]';
+    /* 玩家发言的身份标注：标明这句话是「哪个身份」说的；当前正在对话的身份加「·当前」便于模型分清 */
+    const idTag=(multiIdent&&m.role==='me')?('（玩家「'+name+(k===curPid?'·当前身份':'')+'」）'):'';
+    if(m.type==='text'){
+      if(m.role==='me'){
+        let c=m.content;
+        if(m.quote)c='[引用「'+(m.quote.who||'角色')+'」的话：「'+(m.quote.content||'')+'」]\n'+c;
+        msgs.push({role:'user', content: tag+(idTag?(' '+idTag):'')+' '+c});
+      }else{
+        msgs.push({role:'assistant', content: m.content});
+      }
+    }else if(m.type==='voice'){
+      msgs.push({role:'user', content: tag+(idTag?(' '+idTag):'')+' [语音]'+ (m.voiceText||'')});
+    }else if(m.type==='photo'){
+      msgs.push({role:'user', content:tag+(idTag?(' '+idTag):'')+' [我发给你一张照片'+(m.title?('「'+m.title+'」'):'')+']画面：'+m.content});
+    }else if(m.type==='transfer'){
+      const toChar=(m.transferDir||'toChar')==='toChar';
+      const dir=toChar?'我向你转账':'对方给你转账';
+      const st=m.status==='collected'?'（已收款）':m.status==='returned'?'（已退还）':'（等待收款）';
+      const c=tag+(idTag?(' '+idTag):'')+' ['+dir+' ¥'+(Number(m.amount)||0).toFixed(2)+(m.note?('，备注：'+m.note):'')+']'+st;
+      msgs.push({role: m.role==='me'?'user':'assistant', content:c});
+    }
+    // sticker 不进入文本上下文
+  });
+  return msgs;
+}
+/* 按人设/性格/语气给角色挑一个"自然"的转账金额（仅兜底用；模型自己发金额优先） */
+function pickCharacterTransferAmount(p){
+  const tags=((p&&p.tags)||[]).join(' ')+' '+((p&&p.persona)||'')+' '+((p&&p.style)||'');
+  if(/富豪|霸总|总裁|老板|董事长|大佬|有钱|富二代|富|明星|艺人|艺人|天王|影帝|顶流|一线|财阀/.test(tags))return 10000; /* 1000以上不封顶，艺人明星可上万 */
+  if(/温柔|体贴|宠|爱|恋人|情侣|老婆|老公|女朋友|男朋友|爱人|亲爱的/.test(tags))return 1314; /* 520/1314 这类 */
+  if(/傲娇|嘴硬|要强|别扭/.test(tags))return 13.14;
+  if(/闺蜜|哥们|兄弟|姐们|死党|铁磁/.test(tags))return 888;
+  if(/节俭|抠门|穷|学生|拮据|勤俭|月光/.test(tags))return 6.66;
+  return 200; /* 默认 */
+}
+async function wxRespond(){
+  const p=curPersona();if(!p)return;
+  const api=state.apis.find(a=>a.id===state.activeApi);
+  if(!api){toast('请先在「设置」配置并设为默认聊天API');return;}
+  if(!api.model){toast('默认API未选择模型');return;}
+  wx.typing=true;renderChat();scrollChat();
+  try{
+    let sys=buildSystem(p);
+    sys+='\n\n【状态卡指令】在你和玩家进行【微信聊天】的此刻，用一条隐藏标记输出你当下的状态卡（玩家不会看到这段文字）：[状态卡:心情=...|状态=...|心声=...]。\n'
+      +'其中「心情」是你作为微信聊天对象当前的情绪（如：开心 / 有点紧张 / 无奈）；「状态」是你此刻正身处或正在做的事（如：刚下班躺在沙发上刷手机）；「心声」是你内心真实的想法（一句话，如：其实我有点担心他会不会又放我鸽子）。\n'
+      +'务必只出现一次、放在回复最末尾，不要写进对话正文，也不要加多余解释。';
+    const messages=[{role:'system',content:sys},...historyMessages(p)];
+    if(wx.pendingCmds&&wx.pendingCmds.length){
+      wx.pendingCmdsCtx=wx.pendingCmds.join('\n');
+      messages.push({role:'user',content:'【导演指令（不计入对话记忆，仅本次执行，不要在回复中提及收到指令）】\n'+wx.pendingCmdsCtx+'\n请按以上指令调整你接下来的回复，保持微信短句真人风格（3-7句）。'});
+      wx.pendingCmds=[];
+    }else{
+      wx.pendingCmdsCtx='';
+    }
+    const text=await callChat(api,messages);
+    /* 解析隐藏标记：[收转账]/[退转账]（角色处理玩家发来的待收款转账）；[转账给玩家:金额|说明] / [发红包:金额|说明] / [红包:金额|说明]（角色主动给玩家转账） */
+    let action='';
+    let rest=text.replace(/\[收转账\]/g,()=>{action='collect';return '';})
+                 .replace(/\[退转账\]/g,()=>{action='return';return '';});
+    const newTransfers=[];
+    /* 兼容多种标签：转账给玩家 / 发红包 / 红包 / 转账（兼容中英文冒号「:」「：」、前后空格、金额单位 元/块/¥/￥） */
+    const transferRe=/\[(?:转账给玩家|发红包|红包|转账)\s*[:：]?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:元|块|¥|￥)?\s*(?:[|｜]\s*([^\]]*))?\]/g;
+    rest=rest.replace(transferRe,(mm,a1,n1)=>{
+      const a=parseFloat(a1);
+      if(!(a>0))return '';
+      newTransfers.push({amount:a,note:(n1||'').trim()}); return '';
+    });
+    /* 兜底：角色忘了写标记时，按以下任一情形补发一张（不打扰提示，与模型主动发一致）
+       (a) 玩家最新一条消息/本轮指令明确要求转账或红包；
+       (b) 角色回复里主动提到“给你转账/发红包/转你/塞给你”等，且紧邻一个金额数字。
+       仅在上述情形下触发，避免把剧情里的闲聊误判成真的转账。 */
+    if(!newTransfers.length){
+      const lastPlayer=[...curThread(p)].reverse().find(m=>m.role==='me'&&(m.type==='text'||m.type==='command'));
+      const lastText=(lastPlayer&&lastPlayer.content)||'';
+      const intentCtx=(wx.pendingCmdsCtx?wx.pendingCmdsCtx+'\n':'')+lastText;
+      const playerAsked=/(给我|向我|帮我|发我|转我|发个|来个)\s*(一|个)?\s*(转账|红包)|(转账|红包)\s*(给我|向我|发我|转我)/.test(intentCtx);
+      const giveM=text.match(/(红包|转账|打钱|转你|发你|转给你|发给你|给你转|给你发|塞给你)[^0-9]{0,8}?([0-9]+(?:\.[0-9]+)?)/);
+      const amtFromText=giveM?parseFloat(giveM[2]):null;
+      if(playerAsked){
+        newTransfers.push({amount:(amtFromText&&amtFromText>0)?amtFromText:pickCharacterTransferAmount(p),note:''});
+      }else if(giveM&&amtFromText>0){
+        newTransfers.push({amount:amtFromText,note:''});
+      }
+    }
+    /* 角色处理玩家发来的最近一笔待收款转账 */
+    if(action){
+      const arr=curThread(p);
+      for(let i=arr.length-1;i>=0;i--){const m=arr[i];
+        if(m.type==='transfer'&&(m.transferDir||'toChar')==='toChar'&&(m.status==='pending'||(!('status'in m)&&m.collected!==true))){m.status=action==='collect'?'collected':'returned';break;}
+      }
+    }
+    /* 角色主动发给玩家的转账卡片 */
+    newTransfers.forEach(t=>curThread(p).push({id:uid(),role:'them',type:'transfer',transferDir:'toPlayer',amount:t.amount,note:t.note,status:'pending',time:nowTime(),channel:'wx'}));
+    /* 解析隐藏状态卡：[状态卡:心情=...|状态=...|心声=...]（玩家不可见，仅存为角色此刻状态，随每次响应刷新） */
+    const moodRe=/\[状态卡\s*[:：]\s*[\s\S]*?\]/i;
+    const moodMatch=rest.match(moodRe);
+    if(moodMatch){
+      const inner=moodMatch[0].replace(/^\[状态卡\s*[:：]\s*/i,'').replace(/\]$/,'');
+      const f=k=>{const mm=inner.match(new RegExp(k+'\\s*[:：=]\\s*([^|｜]*)','i'));return mm?mm[1].trim():'';};
+      p.moodWx={mood:f('心情'),status:f('状态'),inner:f('心声'),time:memFullTime()};
+      rest=rest.replace(moodRe,'');
+    }
+    /* 剩余文本作为对话回复 */
+    const left=rest.trim();
+    if(left)splitShortReply(left).forEach(c=>curThread(p).push({id:uid(),role:'them',type:'text',content:c,time:nowTime(),channel:'wx'}));
+  }catch(err){
+    curThread(p).push({id:uid(),role:'them',type:'text',content:'调用失败：'+err.message,time:nowTime(),channel:'wx'});
+  }finally{
+    wx.typing=false;wx.pendingCmdsCtx='';saveAll();renderChat();scrollChat();
+  }
+}
+/* ============ 多协议 API 适配（自动嗅探） ============
+   不同提供商的协议不同：
+     - OpenAI / DeepSeek / Moonshot / 通义千问 / 海睿天美 等大多数国产 → OpenAI 兼容（/chat/completions + Bearer + choices[0].message.content）
+     - Google Gemini 原生                    → /v1beta/models/{model}:generateContent?key=KEY（contents.parts）
+     - Anthropic Claude 原生                 → /v1/messages + x-api-key + anthropic-version（messages[]）
+   代码只支持 OpenAI 兼容时，切到 Gemini / Anthropic 就会因为响应格式不匹配抛 "The string did not match the expected pattern"。
+   现根据 URL 自动嗅探协议，路由到对应的请求/解析逻辑。*/
+function detectApiFormat(url){
+  const u=(url||'').toLowerCase();
+  if(u.indexOf('generativelanguage.googleapis.com')>=0)return 'gemini';
+  if(u.indexOf('anthropic')>=0)return 'anthropic';
+  /* 用户在 OpenAI 兼容代理里写 "gemini-xxx" 但代理已处理 OpenAI 格式时也算 openai；这里只看 google 的官方域名，更稳 */
+  return 'openai';
+}
+function apiFormatLabel(f){return f==='gemini'?'Gemini 原生':f==='anthropic'?'Anthropic 原生':'OpenAI 兼容';}
+
+/* URL 兜底：补 https://、去尾斜杠 */
+function normalizeApiUrl(u){
+  if(!u)return '';
+  u=String(u).trim();
+  if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(u))u='https://'+u;
+  return u.replace(/\/+$/,'');
+}
+
+/* 协议嗅探：Gemini 官方域名 → 原生；Anthropic 官方域名 → 原生；
+   用户使用 Gemini/Claude 的 OpenAI 兼容代理时只要不命中上面两个，仍走 OpenAI 兼容（兼容大多数国产代理）
+   此外 /chat/completions 路径明确时强制 openai */
+function detectApiFormat(url){
+  const u=(url||'').toLowerCase();
+  if(u.indexOf('generativelanguage.googleapis.com')>=0)return 'gemini';
+  if(u.indexOf('anthropic')>=0)return 'anthropic';
+  if(u.indexOf('/chat/completions')>=0)return 'openai';
+  return 'openai';
+}
+
+/* 从 HTML 错误页里提取 title/body 摘要，用于友好提示。
+   title 与 body 摘要重复时去重；并按关键字给新 API / one-api / 登录页 / 404 等定向提示。*/
+async function describeHtmlError(t){
+  const title=(t.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]||'';
+  const rawTitle=title.trim();
+  const rawBody=t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+  const bodySnippet=rawBody.slice(0,180);
+  /* 去重：title 与 body 摘要相同时只取一份 */
+  let summary;
+  if(!rawTitle){summary=bodySnippet;}
+  else if(rawBody.startsWith(rawTitle)||bodySnippet===rawTitle){summary=rawTitle;}
+  else if(bodySnippet.toLowerCase().indexOf(rawTitle.toLowerCase())>=0){summary=rawTitle;}
+  else{summary=rawTitle+' · '+bodySnippet;}
+  /* 关键字识别——给最可能的根因方向 */
+  const lower=(rawTitle+' '+rawBody).toLowerCase();
+  const guesses=[];
+  if(/new[-_ ]?api|one[-_ ]?api|new-api|one-api|chat-api|api2d|api2d-dev|fastgpt|dify|langchain/.test(lower))guesses.push('检测到 New API / one-api / Chat API 类自托管网关：Base URL 应填到 /v1 为止，例如 https://你的域名/v1（不要带 /chat/completions）');
+  if(/登录|login|sign\s?in|登錄|sso|auth/.test(lower))guesses.push('返回的是登录页，说明 URL 是网关根域名而不是 API 路径，应在域名后加 /v1');
+  if(/管理后台|控制台|控制面板|dashboard|admin|panel/.test(lower))guesses.push('返回的是管理后台首页，应在域名后加 /v1 指向 API 路径');
+  if(/404|not\s?found|cannot\s?get/.test(lower))guesses.push('404/Cannot GET：路径错误，检查 Base URL 是否应带 /v1，例如 https://xxx.com/v1');
+  if(/cloudflare|cf[-_ ]?error|attention\s?required|access\s?denied/.test(lower))guesses.push('被 Cloudflare / WAF 拦截，可能是 Key 错误或地区受限');
+  if(/nginx|apache|openresty|page\s?not\s?found/.test(lower))guesses.push('网关/WAF 默认错误页，可能是路径错或被反向代理重写');
+  return {summary,guesses};
+}
+
+/* HTTP 错误解析：优先 JSON 错误体（抽 error.message / error）→ 文本 → HTML 智能诊断；永远带协议标签便于排查 */
+async function explainHttpErr(r,fmt){
+  const ct=r.headers.get('content-type')||'';
+  const t=await r.text();
+  let hint=t.slice(0,200);
+  if(/json/i.test(ct)||(t.trim().startsWith('{')&&t.trim().endsWith('}'))){
+    try{
+      const j=JSON.parse(t);
+      const e=j.error||j.message;
+      if(e)hint=(typeof e==='string'?e:(e.message||JSON.stringify(e)));
+    }catch(e){/* 不是 JSON 也保留原文 */}
+  }else if(isHtmlBody(t)){
+    const diag=await describeHtmlError(t);
+    const guesses=diag.guesses.length?'\n  排查：'+diag.guesses.join('\n  排查：'):'';
+    hint='HTML 返回：'+diag.summary+guesses;
+  }
+  return new Error('HTTP '+r.status+'（协议：'+apiFormatLabel(fmt)+'） '+hint);
+}
+function isHtmlBody(t){
+  const s=t.trim();
+  return /^<!\s*doctype/i.test(s)||/^<html/i.test(s)||/<title[\s>]/i.test(t.slice(0,2000));
+}
+/* 判断响应是否为"真实 API 数据"（JSON 或 SSE 流式）：命中即视为已连到服务器，无论 HTTP 状态 */
+function respIsApiData(r,t){
+  const ct=(r.headers.get('content-type')||'').toLowerCase();
+  if(/json|event-stream/i.test(ct))return true;
+  const s=t.trim();
+  return (s.startsWith('{')&&s.endsWith('}'))||(s.startsWith('[')&&s.endsWith(']'))||s.startsWith('data:');
+}
+/* 把已读取过正文的 Response 包成 parseChatResponse / explainHttpErr 可用的形态（避免重复读取流） */
+function wrapResp(r,t){
+  return {
+    status:r.status,
+    headers:{get:k=>(r.headers.get(k)||'').toLowerCase()},
+    text:async()=>t,
+    body:{getReader:()=>r.body.getReader()}
+  };
+}
+/* 从 JSON 错误体提取可读错误信息 */
+function parseApiErrMsg(t){
+  try{const j=JSON.parse(t);const e=j.error||j.message;if(e)return typeof e==='string'?e:(e.message||JSON.stringify(e));}catch(e){}
+  return (t||'').slice(0,200);
+}
+/* 判断 JSON 错误是否为"路径/路由不对"（应继续试下一个候选）；
+   模型/Key/鉴权/额度类错误一律视为真实错误，必须停下手报 */
+function isApiPathError(msg){
+  const m=(msg||'').toLowerCase();
+  if(/model|not support|api[ -_]?key|unauthorized|authentication|quota|rate[ -_]?limit|balance|insufficient|invalid[ _-]?api|permission|forbidden/i.test(m))return false;
+  if(/invalid url|cannot (post|get|find)|no route|route .* not|404|path .* (not|wrong|missing)|unknown path|endpoint/i.test(m))return true;
+  return false;
+}
+
+/* 解析响应体：自动处理 JSON / SSE 流式 / HTML；返回 {text, raw, via} */
+async function parseChatResponse(r,fmt){
+  const ct=(r.headers.get('content-type')||'').toLowerCase();
+  if(/text\/event-stream/i.test(ct))return parseSSEStream(r,fmt);
+  const t=await r.text();
+  if(!t.trim())return {text:'（空回复）',via:'empty'};
+  const trimmed=t.trim();
+  if(isHtmlBody(t)){
+    const diag=await describeHtmlError(t);
+    const guesses=diag.guesses.length?'\n  排查：'+diag.guesses.join('\n  排查：'):'';
+    throw new Error('（协议：'+apiFormatLabel(fmt)+'）服务器返回了 HTML 而非 JSON：'+diag.summary+guesses);
+  }
+  let d;try{d=JSON.parse(t);}catch(e){
+    throw new Error('（协议：'+apiFormatLabel(fmt)+'）响应不是合法 JSON（开头："'+trimmed.slice(0,40)+'"）');
+  }
+  const text=extractText(d,fmt);
+  return {text:text||'（空回复）',via:'json'};
+}
+
+/* 提取文本：覆盖 OpenAI / Gemini / Anthropic / 常见变体 */
+function extractText(d,fmt){
+  if(fmt==='gemini'){
+    const cand=d.candidates||[];
+    const parts=(cand[0]&&cand[0].content&&cand[0].content.parts)||[];
+    const t=parts.map(p=>p&&p.text).filter(Boolean).join('');
+    if(t)return t;
+    /* 兜底：部分 Gemini 兼容代理返回 OpenAI 形态 */
+    if(d.choices&&d.choices[0])return (d.choices[0].message&&d.choices[0].message.content)||d.choices[0].text;
+    return '';
+  }
+  if(fmt==='anthropic'){
+    const content=d.content||[];
+    const t=content.filter(c=>c&&c.type==='text').map(c=>c.text).join('');
+    if(t)return t;
+    /* 兼容：anthropic 偶有变体 */
+    if(d.completion)return d.completion;
+    if(d.choices&&d.choices[0])return (d.choices[0].message&&d.choices[0].message.content)||d.choices[0].text;
+    return '';
+  }
+  /* openai */
+  const ch=d.choices||[];
+  if(ch[0]){
+    const msg=ch[0].message||{};
+    if(msg.content)return msg.content;
+    if(ch[0].text)return ch[0].text;
+    if(msg.reasoning_content&&!msg.content)return msg.reasoning_content;
+  }
+  /* 兼容 Anthropic 字段出现在 OpenAI 兼容代理 */
+  if(Array.isArray(d.content))return d.content.filter(c=>c&&c.type==='text').map(c=>c.text).join('');
+  /* 兼容 Gemini 字段出现在 OpenAI 兼容代理 */
+  if(d.candidates)return d.candidates.map(c=>(c.content&&c.content.parts||[]).map(p=>p&&p.text).filter(Boolean).join('')).join('\n');
+  if(typeof d.output==='string')return d.output;
+  if(d.result)return typeof d.result==='string'?d.result:'';
+  return '';
+}
+
+/* SSE 流式解析（OpenAI / Anthropic 都用同一形态）：
+   每行 data: {...}，遇到 data: [DONE] 结束；增量提取 delta.content / delta.text / text 字段 */
+async function parseSSEStream(r,fmt){
+  const reader=r.body.getReader();const dec=new TextDecoder('utf-8');
+  let buf='';let full='';let pktCount=0;
+  while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    buf+=dec.decode(value,{stream:true});
+    const lines=buf.split('\n');buf=lines.pop();
+    for(const line of lines){
+      const s=line.trim();
+      if(!s)continue;
+      if(s.indexOf('data:')!==0)continue;
+      const payload=s.slice(5).trim();
+      if(payload==='[DONE]'){return {text:full||'（空回复）',via:'sse',packets:pktCount};}
+      let j;try{j=JSON.parse(payload);}catch(e){continue;}
+      pktCount++;
+      if(fmt==='anthropic'){
+        const dt=j.delta||{};
+        if(dt.type==='text_delta'&&dt.text)full+=dt.text;
+        else if(dt.text)full+=dt.text;
+        else if(j.type==='content_block_delta'&&j.delta&&j.delta.text)full+=j.delta.text;
+      }else{
+        const ch=(j.choices&&j.choices[0])||null;
+        const delta=ch&&ch.delta?ch.delta:null;
+        if(delta){
+          if(delta.content)full+=delta.content;
+          else if(delta.text)full+=delta.text;
+          else if(delta.reasoning_content&&!delta.content)full+=delta.reasoning_content;
+        }else if(j.delta&&j.delta.text){
+          full+=j.delta.text;
+        }else if(j.content_block&&j.content_block.text){
+          full+=j.content_block.text;
+        }
+      }
+    }
+  }
+  return {text:full||'（空回复）',via:'sse',packets:pktCount};
+}
+
+async function callChat(api,messages,opts){
+  opts=opts||{};
+  const temperature=opts.temperature!=null?opts.temperature:0.85;
+  const fmt=detectApiFormat(api.url);
+  if(fmt==='gemini')return callGemini(api,messages,temperature,opts);
+  if(fmt==='anthropic')return callAnthropic(api,messages,temperature,opts);
+  return callOpenAI(api,messages,temperature,opts);
+}
+/* —— OpenAI 兼容 ——
+   候选路径策略（根域名优先试 /v1/chat/completions，与 New API / one-api 规范吻合）：
+     - 用户填根域 https://xxx.com        → 试 /v1/chat/completions → /chat/completions → /api/v1/chat/completions
+     - 用户填 https://xxx.com/v1         → 直接试 /chat/completions（= /v1/chat/completions）
+   关键：只要某路径返回 JSON/SSE（无论 HTTP 状态）即视为"已连到真实 API"——
+        成功则解析返回；失败（如模型不支持 / Key 无效）则直接抛出真实错误，绝不回退去解析 HTML 登录页。
+   只有返回 HTML 登录/首页页（假 200）才说明路径不对，继续试下一个。 */
+async function callOpenAI(api,messages,temperature,opts){
+  const base=normalizeApiUrl(api.url);
+  const body={model:api.model,messages:messageSafe(messages),temperature:temperature};
+  if(opts.maxTokens)body.max_tokens=opts.maxTokens;
+  const headers={'Content-Type':'application/json','Authorization':'Bearer '+api.key,'Accept':'application/json, text/event-stream'};
+  const low=base.toLowerCase();
+  let cands=[];
+  if(/(\/v\d+|\/api\/v\d+)$/.test(low))cands=[base+'/chat/completions'];
+  else cands=[base+'/v1/chat/completions', base+'/chat/completions', base+'/api/v1/chat/completions'];
+  let networkErr=null, wrongPaths=[];
+  for(const url of cands){
+    let r,t='';
+    try{
+      r=await fetch(url,{method:'POST',headers,body:JSON.stringify(body)});
+      t=await r.text();
+    }catch(e){
+      networkErr=new Error('（协议：'+apiFormatLabel('openai')+'）网络失败：'+e.message+'。请检查地址格式 / 网络 / Key 是否正确');
+      continue;
+    }
+    if(respIsApiData(r,t)){
+      /* 命中真实 API：成功即返回；JSON 错误（模型/Key 等）即真实错误，立即抛出，不回退 */
+      if(r.ok)return (await parseChatResponse(wrapResp(r,t),'openai')).text;
+      const msg=parseApiErrMsg(t);
+      if(isApiPathError(msg)){ wrongPaths.push(url); continue; } /* 路由类错误才视为路径不对 */
+      throw await explainHttpErr(wrapResp(r,t),'openai');
+    }
+    /* 非 JSON（HTML 登录页等）→ 该路径不对，记录后试下一个 */
+    wrongPaths.push(url);
+  }
+  if(wrongPaths.length===0&&networkErr)throw networkErr;
+  throw new Error('（协议：'+apiFormatLabel('openai')+'）所有候选路径（'+(cands.length)+' 条）都返回了网页（HTML 登录/首页）或路由错误，未命中 API 端点。'+
+    (networkErr?'\n网络层也曾失败：'+networkErr.message:'')+
+    '\n请确认 Base URL 是否填到 /v1 截至（如 https://你的域名/v1），不要带 /chat/completions；自托管网关需开启 /v1 路由。');
+}
+/* —— Google Gemini 原生 ——
+   URL: {base}/v1beta/models/{model}:generateContent?key=KEY
+   Body: {contents:[{role:'user'|'model', parts:[{text}]}], systemInstruction:{parts:[{text}]}, generationConfig}
+   Resp: candidates[0].content.parts[].text 拼接
+   注意：Gemini 兼容代理也会响应 OpenAI 兼容（/v1/chat/completions），用 detectApiFormat 路由对常见域名分发，未命中则走 openai 兜底 */
+async function callGemini(api,messages,temperature,opts){
+  const base=normalizeApiUrl(api.url);
+  let sysText='';
+  const contents=[];
+  messages.forEach(m=>{
+    if(m.role==='system'){sysText+=(sysText?'\n':'')+m.content;return;}
+    const role=m.role==='assistant'?'model':'user';
+    const last=contents[contents.length-1];
+    if(last&&last.role===role)last.parts.push({text:m.content});
+    else contents.push({role,parts:[{text:m.content}]});
+  });
+  if(!contents.length)throw new Error('（Gemini）无消息可发送');
+  if(contents[0].role!=='user')contents.unshift({role:'user',parts:[{text:'(对话开始)'}]});
+  const body={contents,generationConfig:{temperature}};
+  if(sysText)body.systemInstruction={parts:[{text:sysText}]};
+  if(opts.maxTokens)body.generationConfig.maxOutputTokens=opts.maxTokens;
+  let url=base;
+  if(!/\/v\d+(beta)?(\/|$)/.test(url))url=base+'/v1beta';
+  url=url.replace(/\/+$/,'')+'/models/'+encodeURIComponent(api.model)+':generateContent?key='+encodeURIComponent(api.key);
+  let r;
+  try{
+    r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json, text/event-stream'},body:JSON.stringify(body)});
+  }catch(e){
+    throw new Error('（协议：'+apiFormatLabel('gemini')+'）网络失败：'+e.message);
+  }
+  if(!r.ok)throw await explainHttpErr(r,'gemini');
+  const out=await parseChatResponse(r,'gemini');
+  return out.text;
+}
+/* —— Anthropic 原生 ——
+   URL: {base}/v1/messages
+   Headers: x-api-key + anthropic-version: 2023-06-01
+   Body: {model, system, messages:[{role:'user'|'assistant', content:[{type:'text', text}]}], max_tokens, temperature}
+   Resp: content[].text 拼接
+   注意：Anthropic 原生 API 默认 SSE 流式，所以 headers 加 Accept: text/event-stream */
+async function callAnthropic(api,messages,temperature,opts){
+  const base=normalizeApiUrl(api.url);
+  let sysText='';
+  const ms=[];
+  messages.forEach(m=>{
+    if(m.role==='system'){sysText+=(sysText?'\n':'')+m.content;return;}
+    const role=m.role==='assistant'?'assistant':'user';
+    const last=ms[ms.length-1];
+    if(last&&last.role===role)last.content.push({type:'text',text:m.content});
+    else ms.push({role,content:[{type:'text',text:m.content}]});
+  });
+  if(!ms.length||ms[0].role!=='user')ms.unshift({role:'user',content:[{type:'text',text:'(对话开始)'}]});
+  const body={model:api.model,messages:ms,max_tokens:opts.maxTokens||4096,temperature};
+  if(sysText)body.system=sysText;
+  /* 让 provider 选择响应格式：默认 SSE 流式 */
+  try{body.stream=true;}catch(e){}
+  let r;
+  try{
+    r=await fetch(base+'/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':api.key,'anthropic-version':'2023-06-01','Accept':'application/json, text/event-stream'},
+      body:JSON.stringify(body)
+    });
+  }catch(e){
+    throw new Error('（协议：'+apiFormatLabel('anthropic')+'）网络失败：'+e.message);
+  }
+  if(!r.ok)throw await explainHttpErr(r,'anthropic');
+  const out=await parseChatResponse(r,'anthropic');
+  return out.text;
+}
+function messageSafe(m){return m.map(x=>({role:x.role,content:String(x.content)}));}
+
+/* 线下剧情：与微信聊天记忆互通（同存于角色的 threads，用 channel 区分） */
+function openOffline(){
+  const p=curPersona();if(!p){toast('请先打开一个角色聊天');return;}
+  wx.plusOpen=false;$('plusPanel').classList.remove('open');$('plusBody').innerHTML='';
+  showWxView('offline');
+  const pl=activePlayerLabel(p);
+  $('offlineTitle').textContent=(p.name||'角色')+' · 线下剧情';
+  const sub=$('offlinePlayerSub');if(sub)sub.textContent='（玩家身份：'+pl.fullName+'）';
+  $('offlineInput').value='';
+  renderOffline();scrollOffline();
+}
+function offlineBack(){showWxView('chat');renderChat();scrollChat();}
+function formatOfflineStory(text){
+  if(!text)return '';
+  const re=new RegExp(`(「[^」]*」|“[^”]*”|‘[^’]*’|"[^"]*"|'[^']*'|（[^）]*）)`,'g');
+  let out='',last=0,m;
+  while((m=re.exec(text))!==null){
+    const inner=m[0];
+    const cls=inner.charAt(0)==='（'?'psy':'dial';
+    out+=esc(text.slice(last,m.index))+`<span class="${cls}">${esc(inner)}</span>`;
+    last=m.index+inner.length;
+  }
+  out+=esc(text.slice(last));
+  return out;
+}
+/* 口型/角括号归一化：无论模型输出「」还是『』，统一转成正常中文双引号“” */
+function normQuotes(text){
+  return text
+    .replace(/「/g,'“').replace(/」/g,'”')
+    .replace(/『/g,'“').replace(/』/g,'”');
+}
+/* 兜底：把角色自述的"我"（引号外）转成第三人称，避免模型漏写第一人称 */
+function fixThirdPerson(text,name){
+  if(!name)name='他';
+  const open=new Set(['“','"','「','『','‘',"'"]);
+  const close=new Set(['”','"','」','』','’',"'"]);
+  let inQ=false,out='';
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(open.has(ch)&&!inQ){inQ=true;out+=ch;continue;}
+    if(close.has(ch)&&inQ){inQ=false;out+=ch;continue;}
+    if(!inQ&&ch==='我'){out+=name;}
+    else out+=ch;
+  }
+  return out;
+}
+function renderOffline(){
+  const p=curPersona();const box=$('offlineScroll');if(!p){box.innerHTML='';return;}
+  const msgs=curThread(p).filter(m=>m.channel==='offline');
+  if(!msgs.length){
+    box.innerHTML='<div class="empty offline-empty">还没有线下剧情。\n输入你想做的行动或剧情指令，开始和 '+esc(p.name)+' 的线下故事吧。</div>';
+    return;
+  }
+  let html='';
+  msgs.forEach(m=>{
+    const pl=activePlayerLabel(p);
+    const av=m.role==='me'?pl.text:esc((p.name||'?').slice(0,1));
+    const avColor=m.role==='me'?pl.color:avatarColor(p.id);
+    if(wx.editingId===m.id){
+      html+=`<div class="msg ${m.role}" data-id="${m.id}"><div class="m-avatar" style="background:${avColor}">${av}</div>`
+        +`<div class="story-edit"><textarea class="story-edit-area" id="offlineEditArea">${esc(m.content)}</textarea>`
+        +`<div class="story-edit-btns"><button class="btn btn-ghost btn-sm" data-action="offline-edit-cancel">取消</button>`
+        +`<button class="btn btn-primary btn-sm" data-action="offline-edit-save" data-id="${m.id}">保存</button></div></div></div>`;
+      return;
+    }
+    const body=m.role==='me'?esc(m.content):formatOfflineStory(m.content);
+    const bodyCls=m.role==='me'?'bubble':'story-card';
+    const wrapCls='msg '+m.role+(m.role==='them'?' offline-story':'');
+    html+=`<div class="${wrapCls}" data-id="${m.id}"><div class="m-avatar ${m.role==='them'?'them-avatar':''}" style="background:${avColor}"${m.role==='them'?' data-action="wx-show-mood" title="点击查看角色此刻的状态/心情/心声"':''}>${av}</div>`
+      +`<div class="${bodyCls}"><span class="msg-text">${body}</span>`
+      +`<button class="msg-edit" data-action="offline-edit" data-id="${m.id}" aria-label="编辑">`
+      +`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18 10l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button></div></div>`;
+  });
+  if(wx.offlineTyping)html+='<div class="msg them"><div class="m-avatar them-avatar" style="background:'+avatarColor(p.id)+'" data-action="wx-show-mood" title="点击查看角色此刻的状态/心情/心声">'+esc((p.name||'?').slice(0,1))+'</div><div class="typing"><span></span><span></span><span></span></div></div>';
+  box.innerHTML=html;
+}
+function scrollOffline(){const b=$('offlineScroll');b.scrollTop=b.scrollHeight;}
+function offlineSend(){
+  const inp=$('offlineInput');const v=inp.value.trim();if(!v)return;
+  const p=curPersona();if(!p){toast('请先打开角色');return;}
+  curThread(p).push({id:uid(),role:'me',type:'text',content:v,time:nowTime(),channel:'offline'});
+  inp.value='';saveAll();renderOffline();scrollOffline();
+  offlineRespond();
+}
+async function offlineRespond(regenerate){
+  const p=curPersona();if(!p)return;
+  const api=state.apis.find(a=>a.id===state.activeApi);
+  if(!api){toast('请先在「设置」配置并设为默认聊天API');return;}
+  if(!api.model){toast('默认API未选择模型');return;}
+  if(regenerate){
+    const arr=curThread(p);
+    const last=arr[arr.length-1];
+    if(last&&last.role==='them'&&last.channel==='offline'){
+      arr.pop(); // 移除上一条角色回复（含调用失败），重新生成
+    }
+  }
+  wx.offlineTyping=true;renderOffline();scrollOffline();
+  try{
+    let sys=buildSystem(p,'offline');
+    sys+='\n\n【状态卡指令】在你和玩家经历这段【线下剧情】的此刻，用一条隐藏标记输出你当下的状态卡（玩家不会看到这段文字）：[状态卡:心情=...|状态=...|心声=...]。\n'
+      +'其中「心情」是你身处这段剧情时真实的情绪（如：紧张 / 兴奋 / 心虚 / 心动）；「状态」是你此刻在剧情里所处的情境或正在做的事（如：正和他并肩走在江边、刚被他按住手腕）；「心声」是你此刻内心真实的想法（一句话，如：他今天怎么这么反常）。\n'
+      +'务必只出现一次、放在回复最末尾，不要写进剧情正文，也不要加多余解释。';
+    const messages=[{role:'system',content:sys},...historyMessages(p,'offline')];
+    let text=await callChat(api,messages,{temperature:0.95,maxTokens:2000});
+    text=normQuotes(text);
+    /* 解析隐藏状态卡：[状态卡:心情=...|状态=...|心声=...]（玩家不可见，仅存为角色此刻状态，随每次响应刷新） */
+    const moodRe=/\[状态卡\s*[:：]\s*[\s\S]*?\]/i;
+    const moodMatch=text.match(moodRe);
+    if(moodMatch){
+      const inner=moodMatch[0].replace(/^\[状态卡\s*[:：]\s*/i,'').replace(/\]$/,'');
+      const f=k=>{const mm=inner.match(new RegExp(k+'\\s*[:：=]\\s*([^|｜]*)','i'));return mm?mm[1].trim():'';};
+      p.moodOffline={mood:f('心情'),status:f('状态'),inner:f('心声'),time:memFullTime()};
+      text=text.replace(moodRe,'');
+    }
+    curThread(p).push({id:uid(),role:'them',type:'text',content:fixThirdPerson(text,p.name),time:nowTime(),channel:'offline'});
+  }catch(err){
+    curThread(p).push({id:uid(),role:'them',type:'text',content:'调用失败：'+err.message,time:nowTime(),channel:'offline'});
+  }finally{
+    wx.offlineTyping=false;saveAll();renderOffline();scrollOffline();
+  }
+}
+
+/* + 功能栏 */
+function togglePlus(){
+  wx.plusOpen=!wx.plusOpen;
+  $('plusPanel').classList.toggle('open',wx.plusOpen);
+  if(wx.plusOpen&&!$('plusBody').innerHTML.trim())showStickerTray();
+}
+function showVoiceCompose(){
+  $('plusBody').innerHTML=`<div class="voice-compose">
+    <textarea id="voiceText" rows="2" placeholder="输入这条语音的内容（模拟）…"></textarea>
+    <div class="vc-row">
+      <input id="voiceDur" class="ib-input" style="flex:0 0 90px" value="0:03" />
+      <button class="btn btn-primary btn-sm" data-action="wx-send-voice">发送语音</button>
+    </div>
+  </div>`;
+  document.querySelector('#plusBody [data-action="wx-send-voice"]').onclick=()=>{
+    const txt=$('voiceText').value.trim()||'在吗？';const dur=$('voiceDur').value.trim()||'0:03';
+    const p=curPersona();if(!p){toast('请先创建人设');return;}
+    curThread(p).push({id:uid(),role:'me',type:'voice',voiceText:txt,duration:dur,time:nowTime(),revealed:false});
+    saveAll();renderChat();scrollChat();closePlus();
+  };
+}
+function showStickerTray(){
+  const hasSticker=state.stickers.length>0;
+  const tray=hasSticker
+    ? state.stickers.map(s=>`<div class="sticker-cell" data-action="wx-send-sticker" data-id="${s.id}"><img src="${s.dataUrl}" alt=""/><div class="st-name">${esc(s.name)}</div><button class="st-del" data-action="wx-delete-sticker" data-id="${s.id}" title="删除">×</button></div>`).join('')
+    : '';
+  $('plusBody').innerHTML=`
+    <div class="sticker-import-big">
+      <div class="sticker-import-title">表情包管理</div>
+      <div class="sticker-import-hint">点击下方按钮选择图片，或把图片直接拖到虚线框里（支持多张）</div>
+      <button class="btn btn-primary" data-action="wx-import-stickers" style="width:100%;margin-top:8px;">＋ 批量导入表情包</button>
+      <label class="sticker-drop" id="stickerDrop">把图片拖到这里或点上面按钮导入</label>
+      <input type="file" id="stickerDropInput" accept="image/*" multiple style="display:none;" />
+    </div>
+    ${hasSticker?`<div class="sticker-list-title">我的表情包（${state.stickers.length} 张）<span class="hint">点 × 删除</span></div><div class="sticker-tray">${tray}</div>`:''}`;
+
+  // 拖拽导入
+  const drop=$('stickerDrop');
+  if(drop){
+    ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hot');}));
+    ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hot');}));
+    drop.addEventListener('drop',e=>{
+      e.preventDefault();
+      const fs=e.dataTransfer?e.dataTransfer.files:null;
+      if(fs&&fs.length)processStickerFiles(fs);
+    });
+    drop.addEventListener('click',()=>$('stickerDropInput').click());
+  }
+  const di=$('stickerDropInput');
+  if(di)di.addEventListener('change',e=>{ if(e.target.files.length)processStickerFiles(e.target.files); di.value=''; });
+}
+/* 表情包文件批量入库（按钮导入与拖拽导入共用） */
+async function processStickerFiles(fileList){
+  const files=Array.from(fileList).filter(f=>f.type.startsWith('image/'));
+  if(!files.length){toast('没有图片文件');return;}
+  let cnt=0;
+  for(const f of files){
+    try{
+      const url=await new Promise((res,rej)=>{
+        const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);
+      });
+      const name=(f.name||'').replace(/\.[^.]+$/,'').slice(0,14)||('表情包'+(state.stickers.length+1));
+      state.stickers.push({id:uid(),dataUrl:url,name});
+      cnt++;
+    }catch(err){/* 忽略单张失败 */ }
+  }
+  if(cnt){saveAll();showStickerTray();toast('已导入 '+cnt+' 张');}
+}
+/* 发照片：玩家输入画面描述，模拟发送一张照片给角色 */
+function showPhotoCompose(){
+  $('plusBody').innerHTML=`<div class="photo-compose">
+    <div class="cmd-title">发送照片</div>
+    <div class="cmd-hint">用文字描述这张照片的画面内容，角色会“看到”这张照片并据此回复。</div>
+    <input id="photoTitle" class="cmd-input" placeholder="照片标题（可选，如：海边合影）" style="margin-bottom:8px;" />
+    <textarea id="photoScene" class="cmd-input" rows="4" placeholder="画面描述，如：夕阳下我和你在海边的合影，两人手牵手走在沙滩上，远处有海鸥，光线金黄偏暖"></textarea>
+    <div class="cmd-btns"><button class="btn btn-ghost btn-sm" data-action="wx-command-cancel">取消</button><button class="btn btn-primary btn-sm" data-action="wx-send-photo">发送照片</button></div>
+  </div>`;
+  const ta=$('photoScene');if(ta)ta.focus();
+}
+function wxSendPhoto(){
+  const title=($('photoTitle')?$('photoTitle').value.trim():'')||'';
+  const scene=$('photoScene')?$('photoScene').value.trim():'';
+  if(!scene){toast('请输入画面描述');return;}
+  const p=curPersona();if(!p){toast('请先创建人设');return;}
+  curThread(p).push({id:uid(),role:'me',type:'photo',title,content:scene,time:nowTime(),channel:'wx'});
+  saveAll();renderChat();scrollChat();closePlus();
+  toast('照片已发送，点「响应」让角色回复');
+}
+function closePlus(){wx.plusOpen=false;$('plusPanel').classList.remove('open');}
+/* 输入命令（导演指令）：直接对模型说，不计入角色对话记忆 */
+function showCommandBox(){
+  wx.plusOpen=true;
+  $('plusPanel').classList.add('open');
+  $('plusBody').innerHTML=`<div class="cmd-box">
+    <div class="cmd-title">输入命令（导演指令）</div>
+    <div class="cmd-hint">这里输入的内容是直接给模型的指令，不计入角色与玩家的对话记忆。比如：角色向我提议明天去公园散步。</div>
+    <textarea id="cmdInput" class="cmd-input" rows="3" placeholder="如：角色主动向我提议明天一起去公园散步"></textarea>
+    <div class="cmd-btns"><button class="btn btn-ghost btn-sm" data-action="wx-command-cancel">取消</button><button class="btn btn-primary btn-sm" data-action="wx-command-send">发送指令</button></div>
+  </div>`;
+  const ta=$('cmdInput');if(ta)ta.focus();
+}
+async function wxSendCommand(){
+  const ta=$('cmdInput');if(!ta)return;
+  const cmd=ta.value.trim();if(!cmd){toast('请输入指令');return;}
+  const p=curPersona();if(!p){toast('请先创建人设');return;}
+  closePlus();
+  /* 命令气泡存入当前线程仅用于显示，type:'command' 不进入历史上下文 */
+  curThread(p).push({id:uid(),role:'me',type:'command',content:cmd,time:nowTime(),channel:'wx'});
+  /* 记录为待执行导演指令，等玩家点「响应」时再注入模型 */
+  wx.pendingCmds.push(cmd);
+  saveAll();renderChat();scrollChat();
+  toast('指令已记录，点「响应」让角色回复');
+}
+/* 转账：仿微信转账卡片 */
+function showTransferBox(){
+  const p=curPersona();if(!p){toast('请先打开一个角色聊天');return;}
+  wx.plusOpen=true;
+  $('plusPanel').classList.add('open');
+  $('plusBody').innerHTML=`<div class="cmd-box">
+    <div class="cmd-title">转账给「${esc(p.name||'角色')}」</div>
+    <div class="cmd-hint">输入金额与说明，发送后会出现微信风格的转账卡片（等待对方收款）。点「响应」让对方根据人设自动选择收钱 / 退还 / 暂不收。</div>
+    <input id="tfAmount" class="cmd-input" type="number" min="0.01" step="0.01" placeholder="金额（元）" />
+    <input id="tfNote" class="cmd-input" placeholder="转账说明（可选，如：生日快乐）" style="margin-top:8px;" />
+    <div class="cmd-btns"><button class="btn btn-ghost btn-sm" data-action="wx-command-cancel">取消</button><button class="btn btn-primary btn-sm" data-action="wx-send-transfer">转账</button></div>
+  </div>`;
+  const ta=$('tfAmount');if(ta)ta.focus();
+}
+function wxSendTransfer(){
+  const amt=parseFloat($('tfAmount')?$('tfAmount').value:'');if(!(amt>0)){toast('请输入有效金额');return;}
+  const note=($('tfNote')?($('tfNote').value||'').trim():'');
+  const p=curPersona();if(!p){toast('请先打开一个角色聊天');return;}
+  curThread(p).push({id:uid(),role:'me',type:'transfer',transferDir:'toChar',amount:amt,note,status:'pending',time:nowTime(),channel:'wx'});
+  closePlus();saveAll();renderChat();scrollChat();
+  toast('转账已发送，点「响应」让对方收款或退还');
+}
+/* 玩家点「收款」：仅适用于角色发给玩家的转账（toPlayer） */
+function collectTransfer(id){
+  const p=curPersona();if(!p)return;
+  const m=curThread(p).find(x=>x.id===id);if(!m||m.type!=='transfer'||m.transferDir!=='toPlayer')return;
+  if(m.status!=='pending')return;
+  m.status='collected';saveAll();renderChat();scrollChat();
+  /* 若详情弹窗开着，也刷新一下内容，显示「已收款」状态 */
+  if(wx._txOpenId===id)openTransferDetail(id);
+  toast('已收款');
+}
+/* 玩家点「退还」：仅适用于角色发给玩家的转账（toPlayer） */
+function returnTransfer(id){
+  const p=curPersona();if(!p)return;
+  const m=curThread(p).find(x=>x.id===id);if(!m||m.type!=='transfer'||m.transferDir!=='toPlayer')return;
+  if(m.status!=='pending')return;
+  m.status='returned';saveAll();renderChat();scrollChat();
+  /* 若详情弹窗开着，也刷新一下内容 */
+  if(wx._txOpenId===id)openTransferDetail(id);
+  toast('已退还');
+}
+/* 打开转账详情弹窗 */
+function openTransferDetail(id){
+  const p=curPersona();if(!p)return;
+  const m=curThread(p).find(x=>x.id===id);if(!m||m.type!=='transfer')return;
+  wx._txOpenId=id;
+  const mask=$('txMask'),box=$('txDetail');
+  const amt=(Number(m.amount)||0).toFixed(2);
+  const toChar=(m.transferDir||'toChar')==='toChar';
+  const dirLabel=toChar?'你转给对方':'对方转给你';
+  const pl=curPlayer();
+  const avatarBg=toChar?pl.color:avatarColor(p.id);
+  const avatarText=esc(toChar?pl.text:(p.name||'?').slice(0,1));
+  const otherName=toChar?(p.name||'对方'):(pl.text||'你');
+  const time=m.time||'';
+  let statusHtml='',actionHtml='';
+  if(toChar){
+    /* 玩家已发：toChar，无收款方操作按钮，只显示状态 */
+    if(m.status==='collected')statusHtml=`<div class="txd-status ok">对方已收款</div>`;
+    else if(m.status==='returned')statusHtml=`<div class="txd-status warn">已退还</div>`;
+    else statusHtml=`<div class="txd-status">等待对方收款…</div>`;
+  }else{
+    /* 角色发给玩家：状态对应到收/退动作 */
+    if(m.status==='collected')statusHtml=`<div class="txd-status ok">已收款 · 已存入</div>`;
+    else if(m.status==='returned')statusHtml=`<div class="txd-status warn">已退还给对方</div>`;
+    else actionHtml=`<div class="txd-actions"><button class="txd-btn primary" data-action="wx-collect-transfer" data-id="${m.id}">收款</button><button class="txd-btn ghost" data-action="wx-return-transfer" data-id="${m.id}">退还</button></div>`;
+  }
+  box.innerHTML=`<div class="txd-head"><div class="txd-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8.5 9.5h7"/></svg></div><div><div class="txd-title">${dirLabel}</div><div class="txd-dir">${esc(otherName)}</div></div><button class="txd-close" data-action="tx-close" aria-label="关闭">×</button></div><div class="txd-amount"><div class="txd-amt-y">转账金额</div><div class="txd-amt">¥${amt}</div></div>${m.note?`<div class="txd-note">${esc(m.note)}</div>`:''}<div class="txd-meta"><div class="txd-meta-row"><span class="k">转账方式</span><span>微信转账</span></div>${time?`<div class="txd-meta-row"><span class="k">发起时间</span><span>${esc(time)}</span></div>`:''}<div class="txd-meta-row"><span class="k">状态</span><span>${m.status==='collected'?'已收款':(m.status==='returned'?'已退还':'待确认')}</span></div></div>${statusHtml}${actionHtml}`;
+  box.style.display='block';mask.style.display='block';
+}
+function closeTransferDetail(){
+  const mask=$('txMask'),box=$('txDetail');
+  if(mask)mask.style.display='none';
+  if(box)box.style.display='none';
+  wx._txOpenId=null;
+}
+/* 删除已导入的表情包 */
+function deleteSticker(id){
+  const i=state.stickers.findIndex(s=>s.id===id);if(i<0)return;
+  if(!confirm('删除这个表情包？'))return;
+  state.stickers.splice(i,1);saveAll();if(wx.plusOpen)showStickerTray();toast('已删除表情包');
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-action="wx-send-sticker"]');
+  if(e.target.closest('[data-action="wx-delete-sticker"]'))return;
+  if(t){const p=curPersona();if(!p){toast('请先创建人设');return;}
+    const s=state.stickers.find(x=>x.id===t.dataset.id);
+    if(s){curThread(p).push({id:uid(),role:'me',type:'sticker',dataUrl:s.dataUrl,name:s.name,time:nowTime()});saveAll();renderChat();scrollChat();}
+    closePlus();
+  }
+});
+/* 表情包导入：批量、多格式、自动命名 */
+$('stickerInput')&&document.getElementById('stickerInput').addEventListener('change',async e=>{
+  const files=e.target.files;if(!files||!files.length)return;
+  const imgs=[...files].filter(f=>f.type.startsWith('image/'));
+  if(!imgs.length){toast('仅支持图片格式');return;}
+  let added=0;
+  for(const f of imgs){
+    const dataUrl=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(f);});
+    state.stickers.push({id:uid(),name:f.name.replace(/\.[^.]+$/,'')||('表情'+(added+1)),dataUrl,type:f.type});
+    added++;
+  }
+  saveAll();if(wx.plusOpen)showStickerTray();toast('已导入 '+added+' 个表情包');
+  e.target.value='';
+});
+$('offlineInput')&&document.getElementById('offlineInput').addEventListener('keydown',e=>{if(e.key==='Enter')offlineSend();});
+
+/* ============ 查手机 ============ */
+const pc={curPersonaId:null,curCat:null,curNpc:null,curMail:null,curNote:null,curBrowser:null,busy:{},allBusy:false};
+const PC_CATS=[
+  {key:'chats',label:'聊天记录',hint:'角色与8-10个NPC的聊天，内容须与玩家相关、符合人设'},
+  {key:'notes',label:'备忘录',hint:'6-8条备忘录，每条不少于300字，须与玩家相关'},
+  {key:'mail',label:'邮箱',hint:'收件箱5封（2封与玩家相关）、发件箱2-3封（1封与玩家相关），每封正文充实'},
+  {key:'wallet',label:'钱包',hint:'余额+8-10条收支记录，须含与玩家相关内容'},
+  {key:'secret',label:'上锁文件夹',hint:'8-10条：被删照片/秘密备忘录/录音/加密视频，全部与玩家相关'},
+  {key:'browser',label:'浏览器',hint:'10条搜索记录，含标题与网页内容，须与人设相关'}
+];
+function pcCur(){return state.personas.find(p=>p.id===pc.curPersonaId);}
+function pcData(p){if(!p)return null;const id=p.id; if(!state.phoneData[id])state.phoneData[id]={};return state.phoneData[id];}
+
+/* 汇总该角色全部记忆（跨所有玩家身份、线上+线下），用于注入查手机生成 */
+function pcAllMemory(p){
+  if(!p||!p.threads)return '(暂无对话记录)';
+  const items=[];
+  Object.keys(p.threads).forEach(k=>{
+    const pl=(k===DEFAULT_PLAYER.id)?DEFAULT_PLAYER:(state.playerPersonas.find(x=>x.id===k));
+    const pname=pl?pl.name:'我';
+    (p.threads[k]||[]).forEach(m=>{
+      const ch=m.channel==='offline'?'[线下剧情]':'[微信]';
+      const who=m.role==='me'?('玩家「'+pname+'」'):(p.name||'角色');
+      let body='';
+      if(m.type==='text')body=m.content;
+      else if(m.type==='voice')body='[语音]'+(m.voiceText||'');
+      else if(m.type==='sticker')body='[表情包:'+(m.name||'')+']';
+      items.push({id:m.id,line:ch+' '+who+'：'+body});
+    });
+  });
+  items.sort((a,b)=>a.id<b.id?-1:(a.id>b.id?1:0));
+  return items.length?items.map(x=>x.line).join('\n'):'(暂无对话记录)';
+}
+function pcSystem(p){
+  let sys=(p.characterSetting&&p.characterSetting.trim())?p.characterSetting.trim():('你是'+(p.name||'某')+'，一个有血有肉的角色。');
+  const wc=activeWorldContent(p);
+  if(wc)sys+='\n\n【必须遵守的世界书守则】\n'+wc;
+  sys+='\n\n【你的全部记忆（线上微信+线下剧情，跨所有玩家身份）】\n'+pcAllMemory(p);
+  sys+='\n\n【玩家信息】\n玩家可能以不同身份（含默认「我」）与你互动。你记住的是「同一个玩家」，但他在不同对话里用了不同身份。';
+  return sys;
+}
+function pcGetApi(){
+  const api=state.apis.find(a=>a.id===state.activeApi);
+  if(!api){toast('请先在「设置」配置并设为默认聊天API');return null;}
+  if(!api.model){toast('默认API未选择模型');return null;}
+  return api;
+}
+/* 提取模型返回里的第一段 JSON（兼容 ```json 包裹与裸 JSON） */
+function pcExtractJSON(text){
+  if(!text)return null;
+  let t=text.replace(/```json/gi,'').replace(/```/g,'').trim();
+  const s=t.indexOf('{');const e=t.lastIndexOf('}');
+  if(s<0||e<0||e<s)return null;
+  try{return JSON.parse(t.slice(s,e+1));}catch(err){return null;}
+}
+/* 清洗聊天记录：去掉模型把 API 占位符 "user" 当人名、以及把说话人前缀写进 text 的脏数据 */
+function pcSanitizeChats(json){
+  if(!json)return json;
+  let arr=json.chats;
+  if(!Array.isArray(arr)){ if(Array.isArray(json))arr=json; else return json; }
+  arr=arr.filter(c=>c&&(c.npcName||c.name)).map(c=>{
+    const raw=String(c.npcName||c.name||'NPC');
+    const name=raw.replace(/^\s*user\s*$/i,'NPC').trim()||'NPC';
+    const msgs=Array.isArray(c.msgs)?c.msgs:[];
+    const norm=msgs
+      .map(m=>({side:(m&&m.side==='me')?'me':'them', text:String(m&&m.text!=null?m.text:'').trim()}))
+      .filter(m=>m.text && !/^\s*user\s*[:：]/.test(m.text))
+      .map(m=>({side:m.side, text:m.text.replace(/^\s*(我|对方|NPC|玩家|user|User|USER)\s*[:：]\s*/,'').trim()}))
+      .filter(m=>m.text);
+    return {npcName:name, relation:String(c.relation||''), msgs:norm};
+  }).filter(c=>c.msgs.length>0);
+  return {chats:arr};
+}
+async function pcCall(p,prompt,maxTokens){
+  const api=pcGetApi();if(!api)return null;
+  const messages=[{role:'system',content:pcSystem(p)},{role:'user',content:prompt+'\n\n严格只输出JSON，不要任何解释、前后缀或Markdown代码块标记。'}];
+  try{
+    const txt=await callChat(api,messages,{temperature:0.95,maxTokens:maxTokens||3000});
+    return pcExtractJSON(txt);
+  }catch(err){toast('生成失败：'+err.message);return null;}
+}
+
+/* 6 类生成提示词 */
+function pcPromptChats(p){
+  return '生成你手机里与8-10个NPC的聊天记录（家人/朋友/同事等，按你的人设生成）。'
+    +'每条NPC聊天包含：npcName（NPC姓名）、relation（与你的关系）、msgs（数组，每项为{side:"them"或"me",text:"内容"}，每个NPC不少于8条来回消息）。'
+    +'【关键格式与安全约束】'
+    +'1. 这些聊天是你（角色）与其他NPC之间的私聊，玩家本人不是聊天的参与者，不要把你和玩家的对话放进这里。'
+    +'2. 绝对禁止用 "user" 或 "User"/"USER" 来称呼任何人——这是系统占位符，不是人名。聊天里出现玩家时，用「玩家」或玩家在你记忆里的称呼，绝不要写 "user"。'
+    +'3. 每条消息的 text 必须是纯对话内容，不要带 "我："、"NPC："、"[名字]：" 这类说话人前缀；谁说的由 side 字段决定（"me"=你，"them"=对方NPC）。'
+    +'4. 严格只输出一个JSON对象，不要任何解释、前后缀或Markdown代码块。'
+    +'语气必须有活人感：口语化、有错别字或口语缩写、用语气词（啊/哈/诶/啧）、短句、不完整句、表情符号偶尔出现、有人会已读不回或连发几条；不要书面语、不要像作文。'
+    +'所有聊天内容必须与玩家相关或提及玩家，且尽可能符合你的人设与已有记忆。'
+    +'输出JSON：{"chats":[{"npcName":"","relation":"","msgs":[{"side":"","text":""}]}]}';
+}
+function pcPromptNotes(p){
+  return '生成你手机备忘录里的6-8条内容。每条不少于300字，必须与玩家相关（可写对玩家的想法、与玩家相关的事/计划/情绪）。'
+    +'content字段里必须分段落，段落之间用\\n\\n（空行）分隔，不要把所有内容挤成一整段。'
+    +'输出JSON：{"notes":[{"title":"","content":"","date":"MM-DD HH:mm"}]}';
+}
+function pcPromptMail(p){
+  return '生成你邮箱的内容。收件箱5封（NPC发给你，与你的工作生活有关，其中2封必须与玩家相关）；'
+    +'发件箱2-3封（你发给别人的，其中1封必须与玩家相关）。'
+    +'每封邮件必须包含完整字段：subject（标题）、subtitle（副标题/一句话摘要）、fromEmail（发件人邮箱地址）、toEmail（收件人邮箱地址）、'
+    +'body（邮件正文，必须充实具体，150-400字，可分段、含细节/情绪/上下文，不要一句话带过）、date（发送时间 "MM-DD HH:mm"）、attachment（附件名，没有则填空字符串）、relatedToPlayer（true/false）。'
+    +'收件箱的fromEmail是对方邮箱、toEmail是你的邮箱；发件箱反过来。'
+    +'输出JSON：{"inbox":[{"subject":"","subtitle":"","fromEmail":"","toEmail":"","body":"","date":"","attachment":"","relatedToPlayer":true/false}],'
+    +'"outbox":[{"subject":"","subtitle":"","fromEmail":"","toEmail":"","body":"","date":"","attachment":"","relatedToPlayer":true/false}]}';
+}
+function pcPromptWallet(p){
+  return '生成你手机钱包内容。给出balance（余额数字字符串）和8-10条近期收支记录records（每条含type:"income"或"expense"、amount（数字字符串）、desc（说明）、date "MM-DD"）。'
+    +'记录必须符合你的人设与记忆，其中至少2条与玩家相关（如给玩家买东西、玩家转账等）。'
+    +'输出JSON：{"balance":"","records":[{"type":"","amount":"","desc":"","date":""}]}';
+}
+function pcPromptSecret(p){
+  return '生成你手机「上锁文件夹」里8-10条秘密内容，类型混合：photo/memo/recording/video。'
+    +'【全部条目必须与玩家相关】——每一条都要明确指向玩家（玩家本人、玩家相关的人/事/物、对玩家的情感与欲望），不得出现与玩家无关的条目。'
+    +'photo项：给caption（不少于100字的画面描述，详细描写照片里能看到什么——人物、动作、场景、氛围，必须与玩家相关）、deleted（true表示已删除的照片）。'
+    +'memo项（秘密备忘录，尺度完全开放，可以写最阴暗、最扭曲的想法）：给content（不少于200字，展现你内心最深处的阴暗面、对玩家的执念/嫉妒/占有欲/隐秘欲望等心理活动，必须与玩家相关）。'
+    +'recording项（录音）：给transcript（录音文字内容，不少于120字，对话或独白）和ambient（环境音描写，如雨声、呼吸、远处车声等，不少于30字，必须与玩家相关）。'
+    +'video项（加密视频，用文字描述视频画面内容）：给caption（不少于120字，详细描写这是一段怎样的加密/私密视频——能看到的画面、动作、场景、氛围、与玩家相关的细节，尺度开放）、deleted（true表示已删除）。'
+    +'每条都必须有充实具体的内容，不要只给一句话。'
+    +'输出JSON：{"items":[{"type":"photo/memo/recording/video","caption":"","content":"","transcript":"","ambient":"","deleted":true/false}]}'
+    +'（按type只填对应字段：photo填caption+deleted，memo填content，recording填transcript+ambient，video填caption+deleted）';
+}
+function pcPromptBrowser(p){
+  return '生成你手机浏览器10条搜索记录，每条含query（搜索词）、title（网页大标题）、content（网页内容摘要，30-100字）。'
+    +'所有搜索记录必须与你的人设相关。'
+    +'输出JSON：{"history":[{"query":"","title":"","content":"","date":"MM-DD HH:mm"}]}';
+}
+const PC_PROMPTS={chats:pcPromptChats,notes:pcPromptNotes,mail:pcPromptMail,wallet:pcPromptWallet,secret:pcPromptSecret,browser:pcPromptBrowser};
+/* 各板块所需输出长度不同，单独设定 token 上限，避免长内容被截断导致 JSON 崩溃 */
+const PC_MAXTOKENS={chats:6000,notes:4000,mail:4000,wallet:3000,secret:6000,browser:3000};
+/* 一键生成：一次 API 调用生成全部 6 板块 */
+function pcPromptAll(p){
+  return '现在一次性生成你手机里的全部内容，包含6个板块。严格输出一个JSON对象，包含以下6个字段：\n\n'
+    +'1. "chats"：与8-10个NPC的聊天记录，每条含{npcName,relation,msgs:[{side:"them"/"me",text}]}，每个NPC不少于8条消息；语气有活人感（口语/错别字/语气词/短句/连发），内容须与玩家相关、符合人设；玩家不是聊天参与者，严禁用"user"称呼任何人。\n'
+    +'2. "notes"：6-8条备忘录，每条不少于300字，必须与玩家相关；content里段落之间用\\n\\n空行分隔，不要挤成一整段。字段{title,content,date}。\n'
+    +'3. "mail"：收件箱inbox 5封（2封与玩家相关）、发件箱outbox 2-3封（1封与玩家相关）。每封含subject(标题)/subtitle(副标题)/fromEmail(发件人邮箱)/toEmail(收件人邮箱)/body(正文150-400字,充实具体)/date(发送时间)/attachment(附件名,无则空字符串)/relatedToPlayer。\n'
+    +'4. "wallet"：balance（余额字符串）+ records 8-10条收支（字段type:"income"/"expense",amount,desc,date），至少2条与玩家相关。\n'
+    +'5. "secret"：items 8-10条，类型混合photo/memo/recording/video，全部与玩家相关。photo给caption(≥100字画面描述,与玩家相关)+deleted；memo给content(≥200字,尺度开放,展现阴暗面与心理活动,与玩家相关)；recording给transcript(≥120字)+ambient(≥30字环境音,与玩家相关)；video给caption(≥120字,加密视频画面文字描述,与玩家相关)+deleted。字段type区分。\n'
+    +'6. "browser"：history 10条搜索记录，字段query/title/content(30-100字)/date，须与人设相关。\n\n'
+    +'所有内容必须基于你的人设与全部记忆生成。只输出JSON，不要任何解释或代码块标记。';
+}
+
+async function genPcOne(cat){
+  const p=pcCur();if(!p){toast('请先选择一个角色');return;}
+  if(!cat){toast('板块参数缺失');return;}
+  if(pc.busy[cat]){toast('正在生成中…');return;}
+  const api=pcGetApi();if(!api)return;
+  pc.busy[cat]=true;renderPcDetail();
+  let json=await pcCall(p,PC_PROMPTS[cat](p),PC_MAXTOKENS[cat]||3000);
+  if(cat==='chats'&&json)json=pcSanitizeChats(json);
+  pc.busy[cat]=false;
+  if(json){
+    const data=pcData(p);
+    data[cat]=json;data[cat+'_time']=nowTime();saveAll();
+    toast('已生成：'+PC_CATS.find(c=>c.key===cat).label);
+  }else{
+    toast('生成失败或返回非JSON，请重试');
+  }
+  renderPcDetail();
+}
+async function genPcAll(){
+  const p=pcCur();if(!p){toast('请先选择一个角色');return;}
+  if(pc.allBusy){toast('正在生成中…');return;}
+  const api=pcGetApi();if(!api)return;
+  pc.allBusy=true;
+  pc.allProgress={done:0,total:1,current:'调用API中…'};
+  renderPcMenu();
+  /* 一次性调用 API 生成全部 6 板块；maxTokens 较大，若模型上限不足可换支持长输出的模型 */
+  let json=await pcCall(p,pcPromptAll(p),14000);
+  pc.allBusy=false;
+  pc.allProgress=null;
+  if(json){
+    if(json.chats)json.chats=pcSanitizeChats({chats:json.chats}).chats;
+    const data=pcData(p);let cnt=0;
+    PC_CATS.forEach(c=>{
+      if(json[c.key]!=null){
+        const sub={};sub[c.key]=json[c.key];
+        data[c.key]=sub;data[c.key+'_time']=nowTime();cnt++;
+      }
+    });
+    saveAll();
+    renderPcMenu();
+    toast(cnt>0?('一键生成完成，共 '+cnt+'/'+PC_CATS.length+' 个板块'+(cnt<6?'（部分缺失可单独重试）':'')):'返回内容无法解析');
+  }else{
+    renderPcMenu();
+    toast('生成失败或返回非JSON（可能被模型token上限截断），请换支持长输出的模型或单独生成各板块');
+  }
+}
+
+/* ============ 查手机：三级视图 ============ */
+function showPcView(v){
+  ['pcRoleView','pcMenuView','pcDetailView'].forEach(id=>{const el=$(id);if(el)el.style.display='none';});
+  const el=$(v);if(el)el.style.display='flex';
+}
+function renderPcScreen(){
+  if(!pc.curPersonaId)pc.curPersonaId=state.personas.length?state.personas[0].id:null;
+  showPcView('pcRoleView');renderPcRole();
+}
+/* 视图1：选角色列表 */
+function renderPcRole(){
+  const box=$('pcRoleList');
+  if(!state.personas.length){box.innerHTML='<div class="empty">还没有角色，请先去「微信」创建人设</div>';return;}
+  box.innerHTML=state.personas.map(p=>{
+    const color=avatarColor(p.id);
+    const hasData=state.phoneData[p.id]&&Object.keys(state.phoneData[p.id]).length;
+    return `<div class="pc-role-row" data-action="pc-open-menu" data-id="${p.id}">
+      <div class="pc-role-av" style="background:${color}">${esc((p.name||'?').slice(0,1))}</div>
+      <div class="pc-role-info">
+        <div class="pc-role-title">${esc(p.name||'未命名')}${p.remark?'<span class="pc-role-remark">('+esc(p.remark)+')</span>':''}</div>
+        <div class="pc-role-sub">${hasData?'已有手机内容':'尚未生成'}</div>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b8b4a8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+    </div>`;
+  }).join('');
+}
+/* 视图2：6 板块菜单 */
+function renderPcMenu(){
+  const p=pcCur();
+  $('pcMenuTitle').textContent=(p?p.name:'查手机')+' · 手机';
+  const btn=$('pcGenAllBtn');
+  if(pc.allBusy){
+    btn.textContent='生成中…';btn.classList.add('btn-disabled');
+  }else if(p&&state.phoneData[p.id]&&Object.keys(state.phoneData[p.id]).filter(k=>!k.endsWith('_time')).length>=6){
+    btn.textContent='生成完成';btn.classList.remove('btn-disabled');
+  }else{btn.textContent='一键生成';btn.classList.remove('btn-disabled');}
+  const grid=$('pcBoardGrid');
+  grid.innerHTML=PC_CATS.map(c=>{
+    const d=p?pcData(p):null;const has=d&&d[c.key];const t=has?d[c.key+'_time']:'';
+    const status=has?('已有 · '+esc(t||'')):'未生成';
+    return `<div class="pc-board" data-action="pc-open-detail" data-cat="${c.key}">
+      <div class="pc-board-label">${c.label}</div>
+      <div class="pc-board-status">${status}</div>
+    </div>`;
+  }).join('');
+}
+/* 视图3：单板块详情 */
+function renderPcDetail(){
+  const p=pcCur();const cat=pc.curCat;
+  const c=PC_CATS.find(x=>x.key===cat);
+  $('pcDetailTitle').textContent=c?c.label:'板块';
+  const btn=$('pcGenOneBtn');
+  if(btn)btn.dataset.cat=cat||'';
+  const body=$('pcDetailBody');
+  if(!p||!c){body.innerHTML='<div class="empty">参数错误</div>';return;}
+  const d=pcData(p);const data=d[c.key];const busy=pc.busy[cat];
+  if(btn){btn.textContent=busy?'生成中…':'生成';if(busy)btn.classList.add('btn-disabled');else btn.classList.remove('btn-disabled');}
+  let html=`<div class="pc-detail-hint">${c.hint}</div>`;
+  if(busy)html+='<div class="pc-empty">正在生成…</div>';
+  else if(data){const t=d[c.key+'_time'];html+=`<div class="pc-detail-time">生成于 ${esc(t||'')}</div>`;html+=renderPcCat(cat,data,p);}
+  else html+='<div class="pc-empty">尚未生成，点右上「生成」按钮</div>';
+  body.innerHTML=html;
+}
+function renderPcCat(key,data,p){
+  try{
+    if(key==='chats')return renderPcChats(data,p);
+    if(key==='notes')return renderPcNotes(data);
+    if(key==='mail')return renderPcMail(data);
+    if(key==='wallet')return renderPcWallet(data);
+    if(key==='secret')return renderPcSecret(data);
+    if(key==='browser')return renderPcBrowser(data);
+  }catch(e){return '<div class="pc-empty">渲染异常：'+esc(e.message)+'</div>';}
+  return '';
+}
+function renderPcChats(data,p){
+  const arr=Array.isArray(data.chats)?data.chats:[];
+  if(!arr.length)return '<div class="pc-empty">无内容</div>';
+  /* 已选某个NPC → 显示对话 */
+  if(pc.curNpc!==null&&pc.curNpc>=0&&pc.curNpc<arr.length){
+    const c=arr[pc.curNpc];
+    const msgs=Array.isArray(c.msgs)?c.msgs:[];
+    return `<div class="pc-chat-convo">
+      <div class="pc-chat-back" data-action="pc-back-npc">< 返回聊天列表</div>
+      <div class="pc-chat-convo-head"><span class="pc-chat-name">${esc(c.npcName||'NPC')}</span><span class="pc-chat-rel">${esc(c.relation||'')}</span></div>
+      <div class="pc-chat-list">${msgs.map(m=>{
+        const side=m.side==='me'?'me':'them';
+        return `<div class="pc-chat-line ${side}">${esc(m.text||'')}</div>`;
+      }).join('')}</div>
+    </div>`;
+  }
+  /* NPC列表 */
+  return arr.map((c,i)=>{
+    const msgs=Array.isArray(c.msgs)?c.msgs:[];
+    const last=msgs.length?msgs[msgs.length-1].text||'':'';
+    const color=avatarColor(c.npcName||('npc'+i));
+    return `<div class="pc-npc-row" data-action="pc-open-npc" data-idx="${i}">
+      <div class="pc-npc-av" style="background:${color}">${esc((c.npcName||'?').slice(0,1))}</div>
+      <div class="pc-npc-info">
+        <div class="pc-npc-top"><span class="pc-npc-name">${esc(c.npcName||'NPC')}</span><span class="pc-npc-rel">${esc(c.relation||'')}</span></div>
+        <div class="pc-npc-last">${esc(last.slice(0,40))}${last.length>40?'…':''}</div>
+      </div>
+      <div class="pc-npc-badge">${msgs.length}</div>
+    </div>`;
+  }).join('');
+}
+function renderPcNotes(data){
+  const arr=Array.isArray(data.notes)?data.notes:[];
+  if(!arr.length)return '<div class="pc-empty">无内容</div>';
+  /* 已选某条 → 显示备忘录详情 */
+  if(pc.curNote!==null&&pc.curNote>=0&&pc.curNote<arr.length){
+    const n=arr[pc.curNote];
+    /* 取content首句作为预览/摘要，用于详情顶部 */
+    const c=n.content||'';
+    return `<div class="pc-note-read">
+      <div class="pc-chat-back" data-action="pc-back-note">< 返回备忘录列表</div>
+      <div class="pc-note-read-head"><span class="pc-note-title">${esc(n.title||'备忘录')}</span><span class="pc-note-date">${esc(n.date||'')}</span></div>
+      <div class="pc-note-body">${esc(c)}</div>
+    </div>`;
+  }
+  /* 备忘录标题列表 */
+  return arr.map((n,i)=>{
+    const c=n.content||'';
+    const preview=c.replace(/\n/g,' ').slice(0,46);
+    return `<div class="pc-note-row" data-action="pc-open-note" data-idx="${i}">
+      <div class="pc-note-row-title">${esc(n.title||'备忘录')}</div>
+      <div class="pc-note-row-preview">${esc(preview)}${c.length>46?'…':''}</div>
+      <div class="pc-note-date">${esc(n.date||'')}</div>
+    </div>`;
+  }).join('');
+}
+function renderPcMail(data){
+  const inbox=Array.isArray(data.inbox)?data.inbox:[];
+  const outbox=Array.isArray(data.outbox)?data.outbox:[];
+  /* 已选某封邮件 → 显示邮件详情 */
+  if(pc.curMail){
+    const box=pc.curMail.box;const idx=pc.curMail.idx;
+    const list=box==='inbox'?inbox:outbox;
+    const m=list[idx];
+    if(!m){pc.curMail=null;}
+    else{
+      const isRec=box==='inbox';
+      return `<div class="pc-mail-read">
+        <div class="pc-chat-back" data-action="pc-back-mail">< 返回${isRec?'收件箱':'发件箱'}</div>
+        <div class="pc-mail-read-subject">${esc(m.subject||'')}</div>
+        ${m.subtitle?'<div class="pc-mail-read-sub">'+esc(m.subtitle)+'</div>':''}
+        <div class="pc-mail-read-meta">
+          <div class="pm-meta-row"><span class="pm-meta-k">发件人</span><span class="pm-meta-v">${esc(m.fromEmail||'')}</span></div>
+          <div class="pm-meta-row"><span class="pm-meta-k">收件人</span><span class="pm-meta-v">${esc(m.toEmail||'')}</span></div>
+          <div class="pm-meta-row"><span class="pm-meta-k">时间</span><span class="pm-meta-v">${esc(m.date||'')}</span></div>
+          ${m.attachment?'<div class="pm-meta-row"><span class="pm-meta-k">附件</span><span class="pm-meta-v">📎 '+esc(m.attachment)+'</span></div>':''}
+          ${m.relatedToPlayer?'<div class="pm-meta-row"><span class="pm-meta-k">标记</span><span class="pm-meta-v pc-mail-tag">与玩家相关</span></div>':''}
+        </div>
+        <div class="pc-mail-read-body">${esc(m.body||m.preview||'')}</div>
+      </div>`;
+    }
+  }
+  /* 邮件列表 */
+  return `<div class="pc-mail-sec"><div class="pc-mail-sec-title">收件箱（${inbox.length}）</div>
+    ${inbox.length?inbox.map((m,i)=>`<div class="pc-mail-item${m.relatedToPlayer?' rel':''}" data-action="pc-open-mail" data-box="inbox" data-idx="${i}">
+      <div class="pc-mail-row1"><span class="pc-mail-from">${esc(m.fromEmail||m.from||'')}</span><span class="pc-mail-date">${esc(m.date||'')}</span></div>
+      <div class="pc-mail-subject">${esc(m.subject||'')}</div>
+      ${m.subtitle?'<div class="pc-mail-sub">'+esc(m.subtitle)+'</div>':''}
+      ${m.relatedToPlayer?'<div class="pc-mail-tag">与玩家相关</div>':''}
+    </div>`).join(''):'<div class="pc-empty">无邮件</div>'}</div>
+    <div class="pc-mail-sec"><div class="pc-mail-sec-title">发件箱（${outbox.length}）</div>
+    ${outbox.length?outbox.map((m,i)=>`<div class="pc-mail-item${m.relatedToPlayer?' rel':''}" data-action="pc-open-mail" data-box="outbox" data-idx="${i}">
+      <div class="pc-mail-row1"><span class="pc-mail-from">致 ${esc(m.toEmail||m.to||'')}</span><span class="pc-mail-date">${esc(m.date||'')}</span></div>
+      <div class="pc-mail-subject">${esc(m.subject||'')}</div>
+      ${m.subtitle?'<div class="pc-mail-sub">'+esc(m.subtitle)+'</div>':''}
+      ${m.relatedToPlayer?'<div class="pc-mail-tag">与玩家相关</div>':''}
+    </div>`).join(''):'<div class="pc-empty">无邮件</div>'}</div>`;
+}
+function renderPcWallet(data){
+  const records=Array.isArray(data.records)?data.records:[];
+  return `<div class="pc-wallet-balance">余额：<b>¥ ${esc(data.balance||'0')}</b></div>
+    <div class="pc-wallet-list">${records.map(r=>{
+      const inc=r.type==='income';
+      return `<div class="pc-wallet-row">
+        <span class="pc-wallet-desc">${esc(r.desc||'')}</span>
+        <span class="pc-wallet-amount ${inc?'in':'out'}">${inc?'+':'-'}¥${esc(r.amount||'0')}</span>
+        <span class="pc-wallet-date">${esc(r.date||'')}</span>
+      </div>`;
+    }).join('')}</div>`;
+}
+function renderPcSecret(data){
+  const arr=Array.isArray(data.items)?data.items:[];
+  if(!arr.length)return '<div class="pc-empty">无内容</div>';
+  return arr.map((it,i)=>{
+    const type=it.type||'memo';
+    if(type==='photo'){
+      return `<div class="pc-sec-item pc-sec-photo" data-action="pc-toggle-secret" data-idx="${i}">
+        <div class="pc-sec-head"><span class="pc-sec-type">📷 照片</span>${it.deleted?'<span class="pc-sec-deleted">已删除</span>':''}<span class="pc-sec-toggle">查看</span></div>
+        <div class="pc-sec-detail" style="display:none;">
+          <div class="pc-sec-label">画面描述</div>
+          <div class="pc-sec-caption">${esc(it.caption||'(无描述)')}</div>
+        </div>
+      </div>`;
+    }
+    if(type==='recording'){
+      return `<div class="pc-sec-item pc-sec-rec" data-action="pc-toggle-secret" data-idx="${i}">
+        <div class="pc-sec-head"><span class="pc-sec-type">🎙 录音</span><span class="pc-sec-toggle">展开</span></div>
+        <div class="pc-sec-detail" style="display:none;">
+          <div class="pc-sec-label">环境音</div>
+          <div class="pc-sec-ambient">${esc(it.ambient||'(无)')}</div>
+          <div class="pc-sec-label">录音内容</div>
+          <div class="pc-sec-transcript">${esc(it.transcript||'(无)')}</div>
+        </div>
+      </div>`;
+    }
+    if(type==='video'){
+      return `<div class="pc-sec-item pc-sec-video" data-action="pc-toggle-secret" data-idx="${i}">
+        <div class="pc-sec-head"><span class="pc-sec-type">🔒 加密视频</span>${it.deleted?'<span class="pc-sec-deleted">已删除</span>':''}<span class="pc-sec-toggle">查看</span></div>
+        <div class="pc-sec-detail" style="display:none;">
+          <div class="pc-sec-label">视频画面描述</div>
+          <div class="pc-sec-caption">${esc(it.caption||'(无描述)')}</div>
+        </div>
+      </div>`;
+    }
+    return `<div class="pc-sec-item pc-sec-memo" data-action="pc-toggle-secret" data-idx="${i}">
+      <div class="pc-sec-head"><span class="pc-sec-type">📝 秘密备忘</span><span class="pc-sec-toggle">展开</span></div>
+      <div class="pc-sec-detail" style="display:none;">
+        <div class="pc-sec-label">备忘内容</div>
+        <div class="pc-sec-memo-body">${esc(it.content||'(无内容)')}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function renderPcBrowser(data){
+  const arr=Array.isArray(data.history)?data.history:[];
+  if(!arr.length)return '<div class="pc-empty">无内容</div>';
+  /* 已选某条 → 显示网页内容 */
+  if(pc.curBrowser!==null&&pc.curBrowser>=0&&pc.curBrowser<arr.length){
+    const h=arr[pc.curBrowser];
+    return `<div class="pc-browser-read">
+      <div class="pc-chat-back" data-action="pc-back-browser">< 返回搜索列表</div>
+      <div class="pc-browser-read-q">搜索：${esc(h.query||'')}</div>
+      <div class="pc-browser-read-title">${esc(h.title||'')}</div>
+      <div class="pc-browser-date">${esc(h.date||'')}</div>
+      <div class="pc-browser-read-content">${esc(h.content||'')}</div>
+    </div>`;
+  }
+  /* 搜索记录列表 */
+  return arr.map((h,i)=>{
+    const q=h.query||'';
+    return `<div class="pc-browser-row" data-action="pc-open-browser" data-idx="${i}">
+      <div class="pc-browser-q">${esc(q)}</div>
+      <div class="pc-browser-title">${esc(h.title||'')}</div>
+      <div class="pc-browser-date">${esc(h.date||'')}</div>
+    </div>`;
+  }).join('');
+}
+function pcToggleSecret(idx){
+  const box=$('pcDetailBody');if(!box)return;
+  const item=box.querySelector('.pc-sec-item[data-idx="'+idx+'"]');if(!item)return;
+  const detail=item.querySelector('.pc-sec-detail');
+  const tog=item.querySelector('.pc-sec-toggle');
+  if(detail){
+    const open=detail.style.display==='none';
+    detail.style.display=open?'block':'none';
+    if(tog)tog.textContent=open?'收起':'查看';
+  }
+}
+function pcToggleBrowser(e){
+  const el=e.currentTarget.querySelector('.pc-browser-content');
+  if(el)el.style.display=el.style.display==='none'?'block':'none';
+}
+
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+</script>
+</body>
+</html>

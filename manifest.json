@@ -1,0 +1,19 @@
+{
+  "name": "AI 治愈小手机 · 微信/线下剧情模拟器",
+  "short_name": "治愈小手机",
+  "description": "一个可对话的 AI 角色手机模拟器，含微信聊天与线下剧情。",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef3ef",
+  "theme_color": "#5a7a5a",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
